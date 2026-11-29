@@ -1373,7 +1373,13 @@ async function showEndedView(){
   } else {
     rv.textContent = '';
   }
-  // 보스 레이드 결과
+  renderRaidResult();
+  showView('endedView');
+}
+
+// 보스 레이드 결과 — 시간 초과로 지면 학생 화면이 먼저 끝나고 전광판의 결과(raid_result)가 조금 늦게 도착하므로,
+// 결과가 도착했을 때 round 구독에서 한 번 더 불러 문구를 바로잡는다
+function renderRaidResult(){
   const rr = el('raidResult');
   el('endedView').classList.toggle('raid', !!roundState.raid_mode);
   if(roundState.raid_mode){
@@ -1382,7 +1388,6 @@ async function showEndedView(){
     rr.innerHTML = (res === 'win' ? '🎉 보스 격파!<br>반 전체 승리!' : res === 'lose' ? '💀 레이드 실패…<br>다음엔 꼭 이겨요!' : '👹 보스 레이드 종료') + (m ? `<br><span style="font-size:1.05rem; font-weight:700;">내가 준 피해 ${Number(m.dmg || 0).toLocaleString('ko-KR')}</span>` : '');
     rr.classList.remove('hidden');
   } else rr.classList.add('hidden');
-  showView('endedView');
 }
 
 function updateBanner(id, active, onActive){
@@ -1604,6 +1609,8 @@ function startListening(){
       raid_mode: !!r.raid_mode, raid_result: r.raid_result || ''
     } : { status:'idle', units:[], duration_sec:300, end_time:null, token:0, order:'random', weight:'even', qids:[], team_mode:false, team_count:4, bonus:[], items_mode:'off', rivals:{} };
     itemsMode = roundState.items_mode;
+    // 종료 화면을 이미 띄운 뒤에 레이드 결과가 도착하면 결과 문구만 다시 그린다
+    if(roundState.raid_mode && !el('endedView').classList.contains('hidden')) renderRaidResult();
     refreshUnitLabels();
     el('avatarChar').hidden = roundState.team_mode;   // 팀전에서는 개인 캐릭터 숨김
     el('festivalScope').textContent = roundState.team_mode ? '우리 팀' : '모두';
