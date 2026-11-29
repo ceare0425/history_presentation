@@ -219,7 +219,7 @@ table.era-t{ width:100%; border-collapse:collapse; background:#fff; border-radiu
   </div>
 </section>
 
-<script src="exams.js?v=20261014c"></script>
+<script src="exams.js?v=20261130a"></script>
 <script type="module">
 // Firebase 기록용 — 불러오지 못해도 풀이 자체는 그대로 동작한다
 import { roomRef, push, update, serverNow } from '../shared/lib.js?v=20261012b';
@@ -247,7 +247,7 @@ let S = null;   // 현재 풀이 상태
 let timerId = null;
 
 function exam(){ return EXAMS[examId]; }
-function imgSrc(eid, n){ return EXAMS[eid].dir + '/q' + String(n).padStart(2,'0') + '.webp'; }
+function imgSrc(eid, n){ return EXAMS[eid].dir + '/q' + String(n).padStart(2,'0') + '.webp' + imgVer(eid); }
 // 풀이 목록의 i번째 문항 — 문제은행은 여러 회차가 섞여 있어 '회차:번호' 문자열로 담는다
 function itemAt(i){
   const v = S.list[i];

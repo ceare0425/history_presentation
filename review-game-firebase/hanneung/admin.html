@@ -155,7 +155,7 @@
   <div class="box" id="modalBox"></div>
 </div>
 
-<script src="exams.js?v=20261014c"></script>
+<script src="exams.js?v=20261130a"></script>
 <script type="module">
 import { roomRef, onValue, remove, escapeHtml } from '../shared/lib.js?v=20261012b';
 
@@ -402,7 +402,7 @@ $('modal').onclick = (ev) => { if(ev.target === $('modal')) closeModal(); };
 document.addEventListener('keydown', ev => { if(ev.key === 'Escape') closeModal(); });
 
 function sharedImg(examId, n){ const s = sharedSrc(examId, n); return s ? `<img src="${s}" alt="공통 자료" style="display:block; margin:0 auto 6px;">` : ''; }
-function imgSrc(examId, n){ return EXAMS[examId].dir + '/q' + String(n).padStart(2,'0') + '.webp'; }
+function imgSrc(examId, n){ return EXAMS[examId].dir + '/q' + String(n).padStart(2,'0') + '.webp' + imgVer(examId); }
 
 function openDetail(key){
   const d = logs.find(x => x.key === key);
