@@ -17,6 +17,7 @@
 //   hearts                      친구에게 받은 하트 합계 · heartDay: {k, by:{이름:true}} 오늘 하트 준 친구
 //   heartNews/<키>: {f, at}     받은 하트 알림 (띄우고 지움)
 //   items: {rice, snack, med}  가지고 있는 밥·간식·약 개수 (상점 용품)
+//   quizRange: ['<room>|<과목>|<주제>', …]  📝 오늘의 퀴즈 범위 (학생이 고름, 없으면 전체 범위)
 //   owned/<펫id>: {stage, exp, food, fun, energy, t, sleepUntil, at, poop, poopT, sick, walkUntil, walkNext}
 //       stage 0·1·2 진화 단계 · exp 데려가서 맞힌 문제 수 · food/fun/energy 0~100 (t 시각 기준 값, 시간이 지나면 줄어듦)
 //       poop 쌓인 똥 개수(poopT부터 일정 시간마다 하나씩) · sick 아픔(똥이 많이 쌓이거나 굶으면) · walkUntil 산책 중 · walkNext 다음 산책 가능 시각
@@ -1369,6 +1370,19 @@ function addCss(){
   .pt-qdone{ font-size:.82rem; border-radius:10px; padding:6px 10px; background:#f9fafb; border:1px solid #e5e7eb; }
   .pt-qdone.ok{ border-color:#bbf7d0; background:#f0fdf4; } .pt-qdone.no{ border-color:#fecaca; background:#fef2f2; }
   .pt-qdone b{ display:block; font-size:.8rem; color:#374151; }
+  .pt-qrbar{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px; font-size:.82rem; color:#374151; }
+  .pt-qrbar b{ color:#4338ca; }
+  .pt-overlay .pt-qrbar .pt-act{ flex:0 0 auto; width:auto; padding:4px 10px; font-size:.8rem; }
+  .pt-qrbox{ margin-top:8px; border:2px solid #c7d2fe; border-radius:12px; padding:8px 10px; background:#fff; display:flex; flex-direction:column; gap:6px; }
+  .pt-qrg > b{ display:block; font-size:.86rem; color:#1f2937; margin:4px 0 2px; }
+  .pt-qrch{ display:flex; align-items:center; gap:6px; font-size:.85rem; }
+  .pt-qrch label{ flex:1; display:flex; align-items:center; gap:6px; cursor:pointer; }
+  .pt-qrch small, .pt-qru small{ color:#6b7280; }
+  .pt-overlay .pt-qrch .pt-act{ flex:0 0 auto; width:auto; padding:2px 8px; font-size:.76rem; }
+  .pt-qrus{ display:flex; flex-direction:column; gap:2px; padding:2px 0 4px 22px; }
+  .pt-qru{ display:flex; align-items:center; gap:6px; font-size:.8rem; cursor:pointer; }
+  .pt-qrbtns{ display:flex; gap:6px; flex-wrap:wrap; }
+  .pt-overlay .pt-qrbtns .pt-act{ flex:0 0 auto; width:auto; }
   .pt-qend{ font-weight:800; text-align:center; padding:10px; border-radius:12px; background:#fff7e0; border:1px solid #fde68a; }
   .pt-qend small{ display:block; font-weight:600; color:#6b7280; }
   .pt-explore{ border:2px solid #a7f3d0; background:#ecfdf5; border-radius:12px; padding:10px 12px; font-size:.9rem; }
@@ -1444,7 +1458,8 @@ export function mountPets(deps, opts){
   let careTab = 'care';     // 펫 키우기 탭: 'care' 돌보기 · 'room' 방 꾸미기 · 'friends' 친구 방
   let friends = null, friendsBusy = false, friendSel = null, friendCv = null, friendCls = null;
   let shopPrev = null, prevCv = null;   // 상점 꾸미기 미리보기 {kind, id}
-  let qbank = {}, quizBusy = false, quizState = null, quizFb = null;   // 📝 오늘의 퀴즈: 문제 은행 캐시 · 오늘 문제 {day, qs, err} · 방금 답한 결과
+  let qbank = {}, quizBusy = false, quizState = null, quizFb = null;
+  let qrOpen = false, qrDraft = null, qrExp = new Set(), qrBanksBusy = false;   // 📝 퀴즈 범위 고르기: 펼침 여부 · 고르는 중인 주제 키 · 펼친 단원   // 📝 오늘의 퀴즈: 문제 은행 캐시 · 오늘 문제 {day, qs, err} · 방금 답한 결과
   let attOff = 0;                      // 📅 출석 달력: 0 이번 달, -1 지난달…
   let wishToasted = null;             // 🌟 소원이 이뤄졌다는 알림을 띄운 날
   let lastFind = null, xToasted = {}, xSel = null;   // 🗺️ 방금 받은 탐험 선물 목록 · 돌아옴 알림을 띄운 탐험 · 탐험 보낼 펫
@@ -1859,18 +1874,20 @@ export function mountPets(deps, opts){
         const banks = await Promise.all(rooms.map(loadBank));
         const stats = await Promise.all(rooms.flatMap(r => ['q', 'hist/q'].map(pp => get(ref(db, `titles/${r}/${me.cls}/${me.name}/${pp}`)).then(s => s.val() || {}).catch(() => ({})))));
         const mine = rooms.filter((r, i) => Object.keys(stats[i * 2]).length || Object.keys(stats[i * 2 + 1]).length);
+        const range = new Set(quizRangeOf(data));   // 학생이 고른 범위가 있으면 그 안에서만 (내가 푸는 과목 거르기 대신)
         const tiers = [[], [], [], []];
         rooms.forEach((r, i) => Object.entries(banks[i]).forEach(([id, q]) => {
           if(!q || !q.question || !Array.isArray(q.answers) || !q.answers.length) return;
+          if(range.size && !range.has(qrKey(r, q))) return;
           const a = stats[i * 2][id] || {}, b = stats[i * 2 + 1][id] || {};
           const c = (a.c | 0) + (b.c | 0), w = (a.w | 0) + (b.w | 0), key = r + ':' + id;
           if(w > c) tiers[0].push(key); else if(w > 0) tiers[1].push(key); else if(c > 0) tiers[2].push(key);
-          else if(!mine.length || mine.includes(r)) tiers[3].push(key);
+          else if(range.size || !mine.length || mine.includes(r)) tiers[3].push(key);
         }));
         const pick = [];
         tiers.forEach(tr => shuffleArr(tr).forEach(k => { if(pick.length < PET_RULES.quiz.n) pick.push(k); }));
         if(me !== ident) return;
-        if(!pick.length){ st.err = '아직 문제 은행이 비어 있어요'; return; }
+        if(!pick.length){ st.err = range.size ? '고른 범위에 문제가 없어요. 위의 ‘범위 바꾸기’로 다시 골라 주세요' : '아직 문제 은행이 비어 있어요'; return; }
         const res = await tx((cur, now) => { if(cur.quiz && cur.quiz.k === dayKey(now)) return; cur.quiz = { k: dayKey(now), ids: pick, i: 0, ok: 0 }; return cur; });
         qz = res && res.snapshot ? (res.snapshot.val() || {}).quiz : null;
         if(!qz || qz.k !== dk){ st.err = '문제를 고르지 못했어요'; return; }
@@ -1881,9 +1898,75 @@ export function mountPets(deps, opts){
     }catch(_e){ st.err = '문제를 불러오지 못했어요'; }
     finally{ quizBusy = false; if(me === ident){ quizState = st; render(); } }
   }
+  // ── 📝 퀴즈 범위: 과목(한국사1·한국사2·세계사) → 단원 → 주제, 학생이 시험 범위만 골라 둔다 ──
+  const qrKey = (r, q) => `${r}|${(q && q.course) || ''}|${(q && q.unit) || ''}`;
+  function quizRangeOf(d){ const v = d && d.quizRange; return (Array.isArray(v) ? v : Object.values(v || {})).filter(x => typeof x === 'string'); }
+  const chNum = (c) => { const m = String(c || '').match(/\d+/); return m ? +m[0] : 999; };
+  function qrGroups(){   // 두 과목 문제 은행으로 [{g, label, chs:[{ch, units:[{key, unit, n}]}]}]
+    const gs = new Map();
+    ['korea', 'world'].forEach(r => Object.values(qbank[r] || {}).forEach(q => {
+      if(!q || !q.question || !Array.isArray(q.answers) || !q.answers.length || !q.unit) return;
+      const label = r === 'world' ? '세계사' : (q.course || '한국사'), g = r + '|' + (q.course || '');
+      if(!gs.has(g)) gs.set(g, { g, label, chs: new Map() });
+      const chs = gs.get(g).chs, ch = q.chapter || '기타';
+      if(!chs.has(ch)) chs.set(ch, new Map());
+      const us = chs.get(ch), key = qrKey(r, q);
+      us.set(key, { key, unit: q.unit, n: ((us.get(key) || {}).n | 0) + 1 });
+    }));
+    const order = (x) => x.g.startsWith('korea') ? 0 : 1;
+    return [...gs.values()].sort((a, b) => order(a) - order(b) || a.label.localeCompare(b.label, 'ko', { numeric: true })).map(x => ({ g: x.g, label: x.label,
+      chs: [...x.chs.entries()].sort((a, b) => (a[0] === '기타') - (b[0] === '기타') || chNum(a[0]) - chNum(b[0]) || a[0].localeCompare(b[0], 'ko'))
+        .map(([ch, us]) => ({ ch, units: [...us.values()].sort((a, b) => a.unit.localeCompare(b.unit, 'ko', { numeric: true })) })) }));
+  }
+  function qrBanksReady(){
+    if(qbank.korea && qbank.world) return true;
+    if(!qrBanksBusy){ qrBanksBusy = true; Promise.all(['korea', 'world'].map(loadBank)).then(() => { qrBanksBusy = false; render(); }); }
+    return false;
+  }
+  function qrSummary(keys){   // 예: 한국사2 1단원 · 한국사2 2단원 일부
+    if(!keys.length) return '전체 범위';
+    if(!qrBanksReady()) return `주제 ${keys.length}개`;
+    const set = new Set(keys), parts = [];
+    qrGroups().forEach(g => g.chs.forEach(c => {
+      const n = c.units.filter(u => set.has(u.key)).length;
+      if(n) parts.push(`${g.label} ${c.ch}${n < c.units.length ? ' 일부' : ''}`);
+    }));
+    return parts.length ? parts.join(' · ') : '고른 주제가 지금 문제 은행에 없어요';
+  }
+  function qrHtml(dk){
+    const saved = quizRangeOf(data);
+    let s = `<div class="pt-qrbar">🎯 퀴즈 범위: <b>${escapeHtml(qrSummary(saved))}</b>${qrOpen ? '' : '<button type="button" class="pt-act" data-qrbtn="open">범위 바꾸기</button>'}</div>`;
+    if(!qrOpen) return s;
+    if(!qrBanksReady()) return s + `<div class="pt-qrbox"><p class="pt-note">문제 은행을 불러오는 중…</p></div>`;
+    const qz = data.quiz, started = qz && qz.k === dk && (qz.i | 0) > 0;
+    s += `<div class="pt-qrbox"><div class="pt-note">시험 범위에 들어가는 단원·주제를 골라 주세요. 아무것도 고르지 않으면 전체 범위에서 나와요.${started ? ' 오늘 퀴즈는 이미 풀기 시작해서, 바꾼 범위는 내일부터 나와요.' : ' 저장하면 오늘 문제도 새 범위로 다시 골라요.'}</div>`;
+    qrGroups().forEach(g => {
+      s += `<div class="pt-qrg"><b>${escapeHtml(g.label)}</b>`;
+      g.chs.forEach(c => {
+        const ck = g.g + '|' + c.ch, n = c.units.filter(u => qrDraft.has(u.key)).length, exp = qrExp.has(ck);
+        s += `<div class="pt-qrch"><label><input type="checkbox" data-qrchk="${escapeHtml(ck)}" ${n === c.units.length ? 'checked' : ''}> ${escapeHtml(c.ch)} <small>${n ? `(주제 ${n}/${c.units.length}개 고름)` : `(주제 ${c.units.length}개)`}</small></label><button type="button" class="pt-act" data-qrexp="${escapeHtml(ck)}">${exp ? '접기 ▴' : '주제 ▾'}</button></div>`;
+        if(exp) s += `<div class="pt-qrus">${c.units.map(u => `<label class="pt-qru"><input type="checkbox" data-qru="${escapeHtml(u.key)}" ${qrDraft.has(u.key) ? 'checked' : ''}> ${escapeHtml(u.unit)} <small>${u.n}문제</small></label>`).join('')}</div>`;
+      });
+      s += `</div>`;
+    });
+    return s + `<div class="pt-qrbtns"><button type="button" class="pt-act go" data-qrbtn="save">💾 이 범위로 저장 ${qrDraft.size ? `<small>(주제 ${qrDraft.size}개)</small>` : '<small>(전체 범위)</small>'}</button><button type="button" class="pt-act" data-qrbtn="clear">모두 해제</button><button type="button" class="pt-act" data-qrbtn="cancel">취소</button></div></div>`;
+  }
+  async function qrSave(){
+    const arr = [...qrDraft];
+    const res = await tx((cur, now) => {
+      if(arr.length) cur.quizRange = arr; else delete cur.quizRange;
+      if(cur.quiz && cur.quiz.k === dayKey(now) && !(cur.quiz.i | 0)) delete cur.quiz;   // 아직 한 문제도 안 풀었으면 오늘 문제를 새 범위로 다시 고른다
+      return cur;
+    });
+    if(!res || !res.committed){ toast('범위를 저장하지 못했어요', '잠시 뒤 다시 해 주세요'); return; }
+    qrOpen = false; qrDraft = null; quizFb = null;
+    const qz = data.quiz;
+    if(!qz || qz.k !== dayKey(nowMs())) quizState = null;
+    render();
+  }
   function quizHtml(now){
     const R = PET_RULES.quiz, dk = dayKey(now), qz = data.quiz;
-    const head = `<div class="pt-sec"><h4>📝 오늘의 퀴즈</h4><div class="pt-note">펫이 내가 자주 틀린 문제를 골라 와요. 하루 ${R.n}문제 · 맞히면 🪙${R.coin}과 펫 기분 +${R.fun} · ${R.n}문제를 다 맞히면 🪙${R.bonus}과 🍪 간식 1개를 더 받아요</div>`;
+    const head = `<div class="pt-sec"><h4>📝 오늘의 퀴즈</h4><div class="pt-note">펫이 고른 범위 안에서 내가 자주 틀린 문제를 골라 와요. 하루 ${R.n}문제 · 맞히면 🪙${R.coin}과 펫 기분 +${R.fun} · ${R.n}문제를 다 맞히면 🪙${R.bonus}과 🍪 간식 1개를 더 받아요</div>${qrHtml(dk)}`;
     if(!quizState || quizState.day !== dk){ if(!quizBusy) prepareQuiz(); return head + `<p class="pt-note">🐾 펫이 문제를 고르는 중…</p></div>`; }
     if(quizState.err || !quizState.qs || !qz || qz.k !== dk) return head + `<p class="pt-note">${escapeHtml(quizState.err || '문제를 불러오지 못했어요')}</p><button type="button" class="pt-act" data-qretry="1">🔄 다시 불러오기</button></div>`;
     const qs = quizState.qs, i = qz.i | 0, res = qz.res || [];
@@ -2830,6 +2913,15 @@ export function mountPets(deps, opts){
       if(b.dataset.own){ act('own', b.dataset.own); return; }
       if(b.dataset.qskip){ act('quiz', null); return; }
       if(b.dataset.qretry){ quizState = null; render(); return; }
+      if(b.dataset.qrbtn){
+        const k = b.dataset.qrbtn;
+        if(k === 'open'){ qrOpen = true; qrDraft = new Set(quizRangeOf(data)); qrExp = new Set(); }
+        else if(k === 'cancel'){ qrOpen = false; qrDraft = null; }
+        else if(k === 'clear'){ if(qrDraft) qrDraft.clear(); }
+        else if(k === 'save'){ if(qrDraft) qrSave(); return; }
+        render(); return;
+      }
+      if(b.dataset.qrexp){ const k = b.dataset.qrexp; if(qrExp.has(k)) qrExp.delete(k); else qrExp.add(k); render(); return; }
       if(b.dataset.xgo){ act('xgo', b.dataset.xgo); return; }
       if(b.dataset.xclaim){ act('xclaim', b.dataset.xclaim); return; }
       if(b.dataset.xsel){ xSel = b.dataset.xsel; render(); return; }
@@ -2839,10 +2931,22 @@ export function mountPets(deps, opts){
       if(b.dataset.noitem){
         const nm = { rice: '밥', snack: '간식', med: '약' }[b.dataset.noitem] || '용품';
         shopHint = `${nm}이 없어요! 상점에서 먼저 사 주세요.`;
+        msg = ''; clearTimeout(setMsg._t);   // 직전 행동 문구(3.5초)가 남아 있으면 상점 안내가 그 뒤로 밀리므로 바로 비움
         clearTimeout(shopHint_t); shopHint_t = setTimeout(() => { shopHint = ''; render(); }, 8000);
         render(); return;
       }
       if(b.dataset.act){ act(b.dataset.act); }
+    });
+    overlay.addEventListener('change', (e) => {   // 📝 퀴즈 범위 체크박스 (단원 전체 / 주제 하나)
+      const t = e.target;
+      if(!qrOpen || !qrDraft || !t || !t.dataset) return;
+      if(t.dataset.qru){ if(t.checked) qrDraft.add(t.dataset.qru); else qrDraft.delete(t.dataset.qru); render(); return; }
+      if(t.dataset.qrchk){
+        const g = qrGroups().find(x => t.dataset.qrchk.startsWith(x.g + '|'));
+        const c = g && g.chs.find(x => g.g + '|' + x.ch === t.dataset.qrchk);
+        if(c) c.units.forEach(u => { if(t.checked) qrDraft.add(u.key); else qrDraft.delete(u.key); });
+        render();
+      }
     });
     overlay.addEventListener('submit', (e) => {
       const f = e.target.closest('[data-qform]');
@@ -2872,7 +2976,7 @@ export function mountPets(deps, opts){
       name = String(name || '').trim().slice(0, 20);
       if(ident && cls && name && ident.cls === String(cls) && ident.name === name) return;
       if(unsub){ unsub(); unsub = null; }
-      data = {}; loaded = false; lastSig = null; ext = null; extBusy = false; rareAnn = {}; readyToasted = {}; quizState = null; quizFb = null; lastFind = null; xToasted = {}; xSel = null; wishToasted = null;
+      data = {}; loaded = false; lastSig = null; ext = null; extBusy = false; rareAnn = {}; readyToasted = {}; quizState = null; quizFb = null; qrOpen = false; qrDraft = null; lastFind = null; xToasted = {}; xSel = null; wishToasted = null;
       ident = (cls && name) ? { cls: String(cls), name } : null;
       updateButtons();
       sync(true);
