@@ -420,7 +420,7 @@
 <script type="module">
 import { roomRef, ref, db, update, onValue, serverNow, fmtTime, escapeHtml, rankedPlayers, teamInfo, teamStandings, activeBonus, ITEMS, ITEM_FX_MS, TEAM_OPTIONS, sweepOfflinePlayers, watchForUpdate } from '../shared/lib.js?v=20261012b';
 import { RARITY } from '../shared/titles.js?v=20261022a';
-import { petCanvas, updatePetCanvas } from '../shared/pets.js?v=20261130a';
+import { petCanvas, updatePetCanvas } from '../shared/pets.js?v=20261130b';
 
 const ROOM = 'korea';
 const el = (id) => document.getElementById(id);
@@ -1137,7 +1137,21 @@ function showItemEvent(e){
     spawnConfettiBatch(14);
     return;
   }
+  // 🐾 펫 '수호'가 방해를 막음 — 남은 횟수와 함께
+  if(e.type === 'pet_guard'){
+    const victimName = e.victimName || '누군가';
+    const it = ITEMS[e.attack];
+    const atk = it ? `${it.emoji} ${it.name}` : '방해';
+    const from = e.byName ? `${e.byName} 님의 ` : '';
+    const pet = e.petName ? `펫 ${e.petName}` : '펫';
+    const left = e.left | 0;
+    const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); };
+    itemToast(`🐾🛡️ ${victimName} 님의 ${josa(pet, '이', '가')} ${from}${josa(atk, '을', '를')} 막았다! (${left > 0 ? `남은 수호 ${left}번` : '수호 모두 사용'})`);
+    if(e.victim) flashClimberFx(e.victim, 'shield');
+    return;
+  }
   if(e.type === 'steal_result'){
+    if(e.outcome === 'pet') return;   // 펫이 막은 강탈은 위 pet_guard 알림으로 보여 준다
     const attacker = playersObj[e.target];
     const attackerName = attacker?.name || '누군가';   // itemToast는 textContent로 넣으므로 escape하지 않음(하면 &amp; 등이 그대로 보임)
     const victimName = e.victimName || '상대';
