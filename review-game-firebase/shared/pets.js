@@ -16,6 +16,7 @@
 //   toyNext / playUntil         장난감 '같이 놀기' 다음 가능 시각 / 노는 장면이 끝나는 시각
 //   hearts                      친구에게 받은 하트 합계 · heartDay: {k, by:{이름:true}} 오늘 하트 준 친구
 //   heartNews/<키>: {f, at}     받은 하트 알림 (띄우고 지움)
+//   heartLog/<키>: {f, c, at}   받은 하트 기록 (최근 PET_RULES.heartLogMax개만 남김, 펫 키우기 → 내 방에서 펼쳐 봄)
 //   items: {rice, snack, med}  가지고 있는 밥·간식·약 개수 (상점 용품)
 //   quizRange: ['<room>|<과목>|<주제>', …]  📝 오늘의 퀴즈 범위 (학생이 고름, 없으면 전체 범위)
 //   owned/<펫id>: {stage, exp, food, fun, energy, t, sleepUntil, at, poop, poopT, sick, walkUntil, walkNext}
@@ -30,6 +31,7 @@ export const PET_RULES = {
   classBonus: [50, 30, 15],// 수업 게임 개인전 1·2·3등 보너스
   teamBonus: 25,         // 수업 게임 팀전 1등 팀 보너스
   pigUnlock: 25000,      // 금돼지 해금: 누적 코인
+  heartLogMax: 20,       // 💌 받은 하트 기록은 최근 이만큼만 남김
   // 상점 용품 (상점에서만 살 수 있고, 펫이 있어야 산다 · 펫 키우기에서는 가진 용품만 쓴다)
   items: {
     rice:  { label: '🍙 밥',   price: 30, food: 30 },            // 먹으면 똥이 하나 생김
@@ -1459,6 +1461,7 @@ export function mountPets(deps, opts){
   let friends = null, friendsBusy = false, friendSel = null, friendCv = null, friendCls = null;
   let shopPrev = null, prevCv = null;   // 상점 꾸미기 미리보기 {kind, id}
   let qbank = {}, quizBusy = false, quizState = null, quizFb = null;
+  let heartLogOpen = false;   // 💌 받은 하트 기록 펼침 여부
   let qrOpen = false, qrDraft = null, qrExp = new Set(), qrBanksBusy = false;   // 📝 퀴즈 범위 고르기: 펼침 여부 · 고르는 중인 주제 키 · 펼친 단원   // 📝 오늘의 퀴즈: 문제 은행 캐시 · 오늘 문제 {day, qs, err} · 방금 답한 결과
   let attOff = 0;                      // 📅 출석 달력: 0 이번 달, -1 지난달…
   let wishToasted = null;             // 🌟 소원이 이뤄졌다는 알림을 띄운 날
@@ -1581,6 +1584,19 @@ export function mountPets(deps, opts){
     });
   }
   const nameKey = (n) => String(n).replace(/[.#$\[\]\/]/g, '_');
+  // 💌 받은 하트 기록 (heartLog, 최근 것부터 · 다른 반이면 'N반 이름') — 이 기능 이후에 받은 하트부터 쌓임
+  function heartLogHtml(){
+    const L = data.heartLog || {};
+    const rows = Object.keys(L).map(k => L[k] || {}).sort((a, b) => (b.at || 0) - (a.at || 0));
+    const head = `<button type="button" class="pt-act" data-hlog="1" style="width:100%">💌 받은 하트 기록 ${rows.length ? `<small>(최근 ${rows.length}개)</small>` : ''} ${heartLogOpen ? '▴' : '▾'}</button>`;
+    if(!heartLogOpen) return head;
+    if(!rows.length) return head + `<div class="pt-note">아직 기록이 없어요. 앞으로 친구가 하트를 주면 여기에 남아요.</div>`;
+    const md = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    return head + `<div class="pt-note" data-hlogbox="1" style="text-align:left;line-height:1.7;box-sizing:content-box;max-height:8.5em;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch">${rows.map(x => {
+      const who = (x.c && x.c !== ident.cls ? (String(x.c).split('-')[1] || x.c) + '반 ' : '') + (x.f || '친구');
+      return `❤️ <b>${escapeHtml(who)}</b> <small style="color:#9ca3af">${x.at ? md(x.at) : ''}</small>`;
+    }).join('<br>')}</div>`;
+  }
 
   function showGifts(){
     const g = data.gifts || {};
@@ -1732,17 +1748,20 @@ export function mountPets(deps, opts){
 
   // 🏺 유물 기념 가구는 그 장소 유물을 다 모았으면(relicDone) 1개 가진 것으로 친다
   const decoHave = (kind, id) => { const it = DECOR[kind][id]; if(!it) return 0; if(it.att) return attOk(it.att, data.att) ? 1 : 0; if(it.relic) return (data.relicDone || {})[it.relic] ? 1 : 0; return it.price === 0 ? Infinity : ((data.deco || {})[kind + '_' + id] | 0); };
-  function roomHtml(info, now){
+  // 🧸 장난감 같이 놀기 버튼 (펫 돌보기 첫 화면)
+  function playBtnHtml(info, now){
     const room = Object.assign({}, DEFAULT_ROOM, data.room || {});
-    const cozy = roomCozy(room), coins = data.coins || 0;
     const toy = DECOR.toy[room.toy] || DECOR.toy.none;
     const toyLeft = (data.toyNext || 0) > now ? Math.ceil((data.toyNext - now) / 60000) : 0;
     const busy = info && (info.m === 'sleep' || info.m === 'walk' || info.m === 'explore');
+    return `<button type="button" class="pt-act gold" data-act="play" ${info && room.toy !== 'none' && !busy && !toyLeft ? '' : 'disabled'}>${room.toy === 'none' ? '🧸 장난감을 끼우면 같이 놀 수 있어요' : toyLeft ? `🧸 같이 놀기 <small>(${toyLeft}분 뒤)</small>` : `🧸 ${josa(toy.name, '으로')} 같이 놀기 <small>(기분 +${toy.fun})</small>`}</button>`;
+  }
+  function roomHtml(info, now){
+    const room = Object.assign({}, DEFAULT_ROOM, data.room || {});
+    const cozy = roomCozy(room), coins = data.coins || 0;
     let s = `<div class="pt-sec"><h4>🏠 내 방</h4><div class="pt-mine"><div class="pt-big" data-slot="big"></div><div class="pt-mine-info">
       <div class="pt-mine-name">아늑함 ${cozy}<small>기분이 ${Math.round(Math.min(PET_RULES.cozyMax, cozy * PET_RULES.cozyStep) * 100)}% 천천히 떨어져요${cozy > PET_RULES.cozyHappy ? ' · 펫이 더 쉽게 신나요' : ''}</small></div>
       <div class="pt-bar"><span style="text-align:left">🛋️ 아늑함</span><i><b class="exp" style="width:${Math.min(100, cozy / 18 * 100)}%"></b></i><span>${cozy}</span></div>
-      <div class="pt-bar"><span style="text-align:left">❤️ 하트</span><span class="pt-poops">친구에게 받은 하트 ${data.hearts | 0}개</span><span></span></div>
-      <div class="pt-acts"><button type="button" class="pt-act gold" data-act="play" ${info && room.toy !== 'none' && !busy && !toyLeft ? '' : 'disabled'}>${room.toy === 'none' ? '🧸 장난감을 끼우면 같이 놀 수 있어요' : toyLeft ? `🧸 같이 놀기 <small>(${toyLeft}분 뒤)</small>` : `🧸 ${josa(toy.name, '으로')} 같이 놀기 <small>(기분 +${toy.fun})</small>`}</button></div>
       <div class="pt-msg">${escapeHtml(msg)}</div>
     </div></div><div class="pt-note">가지고 있는 물건만 보여요. 누르면 바로 끼워지고 코인은 들지 않아요. 새 물건은 🏪 상점 → 🛋️ 꾸미기에서 미리 보고 살 수 있어요. 같은 가구를 양쪽에 두려면 두 개가 필요해요.</div>
       <button type="button" class="pt-act gold" data-goshop="decor">🛋️ 꾸미기 상점 가기</button></div>`;
@@ -2394,6 +2413,8 @@ export function mountPets(deps, opts){
         ${bar('🍙 배부름', c.food)}${bar('😊 기분', c.fun)}${bar('⚡ 체력', c.energy)}
         <div class="pt-bar"><span style="text-align:left">💩 똥</span><span class="pt-poops">${c.poop ? '💩'.repeat(c.poop) : '깨끗해요 ✨'}</span><span></span></div>
         ${nextNeed ? `<div class="pt-bar"><span style="text-align:left">✨ 경험치</span><i><b class="exp" style="width:${Math.min(100, c.exp / nextNeed * 100)}%"></b></i><span>${Math.min(c.exp, nextNeed)}/${nextNeed}</span></div>` : `<div class="pt-note">✨ 다 자랐어요! (맞힌 문제 ${c.exp}개)</div>`}
+        <div class="pt-bar"><span style="text-align:left">❤️ 하트</span><span class="pt-poops">친구에게 받은 하트 ${data.hearts | 0}개</span><span></span></div>
+        ${heartLogHtml()}
         ${status ? `<div class="pt-status ${c.sick || c.food <= 0 ? 'bad' : ''}">${escapeHtml(status)}</div>` : ''}
         <div class="pt-acts">
           ${itemBtn('rice', c.food >= 95 || busy, 'gold')}
@@ -2402,6 +2423,7 @@ export function mountPets(deps, opts){
           ${itemBtn('med', !c.sick || busy, c.sick ? 'warn' : '')}
           <button type="button" class="pt-act" data-act="walk" ${!busy && !c.sick && !walkLeft && c.energy >= 15 ? '' : 'disabled'}>${walkLeft ? `🦮 산책 <small>(${walkLeft}분 뒤)</small>` : '🦮 산책 가기'}</button>
           <button type="button" class="pt-act" data-act="sleep" ${busy || c.energy >= 95 ? 'disabled' : ''}>💤 재우기</button>
+          ${playBtnHtml(info, now)}
           ${c.stage < 2 ? `<button type="button" class="pt-act go" data-act="evolve" ${ready && info.m !== 'explore' ? '' : 'disabled'}>✨ 진화하기</button>` : ''}
         </div>
         ${shopHint && !msg ? `<div class="pt-msg">${escapeHtml(shopHint)} <button type="button" class="pt-act gold" data-goshop="normal">🏪 상점으로 가기</button></div>` : `<div class="pt-msg">${escapeHtml(msg || hint)}</div>`}
@@ -2489,9 +2511,13 @@ export function mountPets(deps, opts){
     });
     const qin = body.querySelector('#ptQuizIn');
     const keepQ = qin ? { v: qin.value, f: document.activeElement === qin } : null;
+    const hlogOld = body.querySelector('[data-hlogbox]');   // 💌 받은 하트 기록 목록의 스크롤 위치 (다시 그려도 유지)
+    const keepHlog = hlogOld ? hlogOld.scrollTop : 0;
     body.innerHTML = '';
     while(frag.firstChild) body.appendChild(frag.firstChild);
     body.scrollTop = keepScroll;
+    const hlogNew = body.querySelector('[data-hlogbox]');
+    if(hlogNew && keepHlog) hlogNew.scrollTop = keepHlog;
     const qin2 = body.querySelector('#ptQuizIn');
     if(qin2 && keepQ){ qin2.value = keepQ.v; if(keepQ.f) qin2.focus({ preventScroll: true }); }
   }
@@ -2618,7 +2644,12 @@ export function mountPets(deps, opts){
         const p = cur.active && cur.owned && cur.owned[cur.active];
         if(p){ const c = careNow(p, now, roomCozy(cur.room)); c.fun = clamp(c.fun + PET_RULES.heartFun); cur.owned[cur.active] = storeCare(c, now); }
         cur.heartNews = cur.heartNews || {};
-        cur.heartNews['h' + now.toString(36) + Math.random().toString(36).slice(2, 5)] = { f: me.name, c: me.cls, at: now };
+        const hk = 'h' + now.toString(36) + Math.random().toString(36).slice(2, 5);
+        cur.heartNews[hk] = { f: me.name, c: me.cls, at: now };
+        cur.heartLog = cur.heartLog || {};   // 💌 받은 하트 기록 (최근 PET_RULES.heartLogMax개만)
+        cur.heartLog[hk] = { f: me.name, c: me.cls, at: now };
+        const lk = Object.keys(cur.heartLog).sort((a, b) => ((cur.heartLog[a] || {}).at || 0) - ((cur.heartLog[b] || {}).at || 0));
+        lk.slice(0, Math.max(0, lk.length - PET_RULES.heartLogMax)).forEach(k => { delete cur.heartLog[k]; });
         return cur;
       }).catch(() => null);
       if(res && res.committed){
@@ -2910,6 +2941,7 @@ export function mountPets(deps, opts){
       if(b.dataset.freload){ friends = null; render(); return; }
       if(b.dataset.fcls){ friendCls = b.dataset.fcls; friends = null; friendSel = null; msg = ''; render(); return; }
       if(b.dataset.heart){ act('heart', b.dataset.heart); return; }
+      if(b.dataset.hlog){ heartLogOpen = !heartLogOpen; render(); return; }
       if(b.dataset.own){ act('own', b.dataset.own); return; }
       if(b.dataset.qskip){ act('quiz', null); return; }
       if(b.dataset.qretry){ quizState = null; render(); return; }
