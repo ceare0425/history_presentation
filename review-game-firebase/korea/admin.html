@@ -885,7 +885,13 @@ el('startBtn').onclick = async () => {
   }
 };
 
-el('endBtn').onclick = () => update(roomRef(ROOM,'round'), { status: 'ended' });
+// 종료를 누르면 끝나는 시각도 지금으로 당겨 둔다 — status만 바꾸면 남은 시간이 end_time 기준으로 계속 줄어 관리자·전광판·학생 화면 시계가 멈추지 않았다
+el('endBtn').onclick = () => {
+  const now = serverNow();
+  const patch = { status: 'ended' };
+  if(roundState.end_time != null && roundState.end_time > now) patch.end_time = now;
+  return update(roomRef(ROOM,'round'), patch);
+};
 
 el('resetBtn').onclick = async () => {
   if(!confirm('모든 학생의 점수와 참여 목록을 초기화할까요?')) return;
