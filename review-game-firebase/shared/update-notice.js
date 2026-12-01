@@ -48,32 +48,28 @@
     if(shown) return;
     shown = true;
     stop();
-    var bar = document.createElement('div');
-    bar.setAttribute('role', 'status');
-    bar.style.cssText = 'position:fixed; left:50%; bottom:12px; transform:translateX(-50%); z-index:2147483000;'
-      + 'display:flex; flex-wrap:nowrap; align-items:center; gap:10px; width:max-content; max-width:calc(100vw - 24px); box-sizing:border-box; padding:10px 12px 10px 16px;'
-      + 'background:#2b3a67; color:#fff; border-radius:999px; box-shadow:0 4px 18px rgba(0,0,0,.28);'
-      + 'font:600 14px/1.3 system-ui,-apple-system,"Malgun Gothic",sans-serif;';
-    var msg = document.createElement('span');
-    msg.style.cssText = 'flex:0 1 auto; min-width:0; margin:0;';
-    msg.textContent = '🔄 새 버전이 나왔어요!';
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.textContent = '새로고침';
-    // 페이지마다 있는 전역 button{width:100%; flex:0 0 auto; ...} 규칙에 휘둘리지 않도록 크기 관련 속성을 직접 지정한다
-    btn.style.cssText = 'width:auto; flex:0 0 auto; margin:0; box-sizing:border-box; white-space:nowrap; transform:none;'
-      + 'border:0; border-radius:999px; padding:8px 14px; background:#ffd54a; color:#3a2a00;'
-      + 'font:700 14px system-ui,-apple-system,"Malgun Gothic",sans-serif; cursor:pointer;';
-    btn.onclick = function(){ location.reload(); };
-    var close = document.createElement('button');
-    close.type = 'button';
-    close.setAttribute('aria-label', '닫기');
-    close.textContent = '✕';
-    close.style.cssText = 'width:auto; flex:0 0 auto; margin:0; box-sizing:border-box; transform:none;'
-      + 'border:0; border-radius:0; background:transparent; color:#cfd6f0; font:400 16px/1 system-ui,sans-serif; padding:6px 8px; cursor:pointer;';
-    close.onclick = function(){ bar.remove(); };
-    bar.appendChild(msg); bar.appendChild(btn); bar.appendChild(close);
-    document.body.appendChild(bar);
+    // 페이지마다 있는 전역 CSS(button{width:100%; ...} 등)가 안내 띠를 망가뜨리지 않도록 Shadow DOM 안에 만든다.
+    // (바깥 CSS는 shadow 안으로 들어오지 못하고, 이 띠의 CSS도 바깥으로 새지 않는다)
+    var host = document.createElement('div');
+    host.setAttribute('role', 'status');
+    host.style.cssText = 'position:fixed; left:0; right:0; bottom:calc(12px + env(safe-area-inset-bottom, 0px)); z-index:2147483000;'
+      + 'display:flex; justify-content:center; margin:0; padding:0; pointer-events:none;';
+    var root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
+    root.innerHTML = '<style>'
+      + '.bar{ pointer-events:auto; display:flex; align-items:center; gap:10px; box-sizing:border-box; max-width:calc(100vw - 24px);'
+      + ' padding:10px 12px 10px 16px; background:#2b3a67; color:#fff; border-radius:999px; box-shadow:0 4px 18px rgba(0,0,0,.28);'
+      + ' font:600 14px/1.3 system-ui,-apple-system,"Malgun Gothic",sans-serif; }'
+      + '.msg{ min-width:0; }'
+      + '.go{ flex:0 0 auto; border:0; border-radius:999px; padding:8px 14px; background:#ffd54a; color:#3a2a00; white-space:nowrap;'
+      + ' font:700 14px system-ui,-apple-system,"Malgun Gothic",sans-serif; cursor:pointer; }'
+      + '.x{ flex:0 0 auto; border:0; background:transparent; color:#cfd6f0; font:400 16px/1 system-ui,sans-serif; padding:6px 8px; cursor:pointer; }'
+      + '</style>'
+      + '<div class="bar"><span class="msg">🔄 새 버전 등장</span>'
+      + '<button type="button" class="go">새로고침</button>'
+      + '<button type="button" class="x" aria-label="닫기">✕</button></div>';
+    root.querySelector('.go').onclick = function(){ location.reload(); };
+    root.querySelector('.x').onclick = function(){ host.remove(); };
+    document.body.appendChild(host);
   }
 
   function start(){

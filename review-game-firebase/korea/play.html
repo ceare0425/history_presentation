@@ -1831,7 +1831,10 @@ function renderItemGuide(){
   const groups = {};
   Object.entries(ITEMS).forEach(([k, it])=>{
     if(k === 'randombox') return;   // 랜덤박스는 스스로 뽑지 못하고 선생님이 뿌릴 때만 받음
-    if(nanta && (k === 'vest' || k === 'undo' || k === 'reroll' || k === 'shield')) return;   // 난타전엔 없는 아이템
+    // 실제로 뽑히는 아이템만 보여 준다 (shared/lib.js의 itemPool과 같은 규칙)
+    if(nanta && (k === 'vest' || k === 'undo' || k === 'reroll' || k === 'shield' || k === 'jackpot' || k === 'festival')) return;   // 난타전엔 없는 아이템(인생 한방·축제 포함)
+    if(k === 'anthem' && !roundState.team_mode) return;   // 팀 응원가는 팀전에서만
+    if(k === 'festival' && !roundState.team_mode) return;   // 축제는 팀전 전용
     (groups[it.kind] || (groups[it.kind] = [])).push([k, it]);
   });
   el('itemGuideList').innerHTML = ITEM_KIND_ORDER
@@ -2918,6 +2921,6 @@ window.addEventListener('online', ()=> el('connWarn').classList.remove('show'));
 // 이름칸은 이전 기록으로 미리 채워주지만, 자동으로 참여시키지는 않는다 — 학생이 이름을
 // 확인/수정한 뒤 "참여하기"를 직접 눌러야 들어가진다(기기를 여러 명이 돌려 쓸 때도 안전).
 </script>
-<script src="../shared/update-notice.js" defer></script>
+<script src="../shared/update-notice.js?v=20261201" defer></script>
 </body>
 </html>
