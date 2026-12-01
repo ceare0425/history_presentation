@@ -59,6 +59,9 @@
   th, td{ text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
   th{ color:var(--sub); font-weight:600; font-size:.78rem; text-transform:uppercase; }
   tr:first-child td{ font-weight:700; }
+  .solo-tbl{ min-width:820px; }
+  .solo-tbl th, .solo-tbl td{ word-break:keep-all; }
+  .solo-tbl .solo-range{ min-width:200px; max-width:320px; word-break:keep-all; overflow-wrap:anywhere; }
   .rank{ width:28px; }
   .acc-ok{ color:var(--good); font-weight:700; }
   .acc-bad{ color:var(--bad); font-weight:700; }
@@ -1899,15 +1902,15 @@ function renderSoloStats(){
         <td class="muted">${soloEndLabel(e)}</td>
         <td><span class="name-link" data-name="${escapeHtml(e.name || '(이름 없음)')}" data-cls="${escapeHtml(normCls(e.cls))}">${escapeHtml(e.name || '(이름 없음)')}</span></td>
         <td class="${count>1?'acc-ok':'muted'}">${count}회</td>
-        <td>${escapeHtml(soloRangeLabel(e.units))}</td>
+        <td class="solo-range">${escapeHtml(soloRangeLabel(e.units))}</td>
         <td class="muted">${soloDurLabel(e.duration_sec)}</td>
         <td>${escapeHtml(soloScoreLabel(e))}</td>
         ${soloAnsCell(e)}
         <td class="${(e.hints||0)>0?'':'muted'}">${e.hints||0}회</td>
       </tr>`;
     }).join('');
-    return `${groupRow}<div style="overflow-x:auto; margin:2px 0 12px;"><table>
-        <thead><tr><th style="width:22px;"></th><th>최근 시작</th><th>종료</th><th>이름</th><th>연습</th><th>최근 주제</th><th>제한</th><th>층수·결과</th><th>정답/오답</th><th>힌트</th></tr></thead>
+    return `${groupRow}<div style="overflow-x:auto; margin:2px 0 12px;"><table class="solo-tbl">
+        <thead><tr><th style="width:22px;"></th><th>최근 시작</th><th>종료</th><th>이름</th><th>연습</th><th class="solo-range">최근 주제</th><th>제한</th><th>층수·결과</th><th>정답/오답</th><th>힌트</th></tr></thead>
         <tbody>${stuRows}</tbody>
       </table></div>`;
   }).join('') : '<div class="muted">아직 기록이 없습니다.</div>';
