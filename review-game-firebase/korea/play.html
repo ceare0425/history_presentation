@@ -457,8 +457,9 @@
       <div class="sub">선생님이 게임을 시작하기를 기다리는 중...</div>
       <div class="wait-notice" style="margin:12px auto 14px; max-width:340px; padding:10px 14px; border:1px solid var(--gold); border-radius:10px; background:#fff8e1; font-size:.9rem; line-height:1.6; color:var(--ink);">
         ⚠️ <b>선생님과 함께하는 수업시간이 아니면<br>게임을 시작할 수 없어요.</b><br>
-        혼자 복습하려면 <b>뒤로가기</b>를 누르고<br><b>혼자 연습하기</b>로 들어가세요.
+        혼자 복습하려면 아래<br><b>혼자 연습하기</b> 버튼을 누르세요.
       </div>
+      <button type="button" id="soloBtnWait" style="margin:0 0 12px;">🧗 혼자 연습하기</button>
       <button type="button" id="titlesBtnWait">🏅 칭호 도감</button>
       <button type="button" id="petsBtnWait">🐾 내 펫 · 상점</button>
       <details id="itemGuide" class="item-guide hidden">
@@ -1577,6 +1578,7 @@ let myNodeUnsubs = [];       // 내 id에 묶인 구독 — 다시 참여하면 
 function startListening(){
   showView('waitingView');
   titles.bindButton(el('titlesBtnWait'));
+  el('soloBtnWait').onclick = () => { location.href = 'solo.html'; };   // 수업 참여 대기 중 바로 혼자 연습으로 (같은 과목 폴더의 solo.html)
   titles.bindButton(el('titlesBtnEnd'));
   titles.setIdentity(classKey(), playerName);
   pets.bindButton(el('petsBtnWait'));
