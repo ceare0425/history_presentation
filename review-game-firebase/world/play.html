@@ -455,6 +455,10 @@
       <div class="big pulse">🕐</div>
       <div id="waitName" style="font-weight:700; margin-bottom:4px; font-size:1.1rem;"></div>
       <div class="sub">선생님이 게임을 시작하기를 기다리는 중...</div>
+      <div class="wait-notice" style="margin:12px auto 14px; max-width:340px; padding:10px 14px; border:1px solid rgba(255,255,255,.35); border-radius:10px; background:rgba(255,255,255,.14); font-size:.86rem; line-height:1.55; color:#fff;">
+        ⚠️ <b>선생님과 함께하는 수업시간이 아니면 게임을 시작할 수 없어요.</b><br>
+        혼자 복습하려면 <b>뒤로가기</b>를 누르고 <b>혼자 연습하기</b>로 들어가세요.
+      </div>
       <button type="button" id="titlesBtnWait">🏅 칭호 도감</button>
       <button type="button" id="petsBtnWait">🐾 내 펫 · 상점</button>
       <details id="itemGuide" class="item-guide hidden">
@@ -2792,6 +2796,19 @@ function registerDisconnect(){
     .then(()=> update(pRef, { offlineAt: null }))
     .catch(()=>{});
 }
+
+// 이 화면을 떠나는 순간(뒤로가기·다른 주소로 이동·탭 닫기) 서버가 끊김을 알아채길 기다리지 않고 바로 끊김 표시를 남긴다.
+// 뒤로가기로 나가면 브라우저가 화면을 닫지 않고 얼려 둘 수 있는데(특히 모바일), 그러면 연결이 열린 채 남아 서버가 한참 뒤에야
+// 끊김을 알아채기 때문이다. 화면이 잠깐 꺼지거나 앱을 바꾸는 것은 pagehide가 아니라 표시하지 않는다.
+// 다시 돌아오면(pageshow) 끊김 표시를 지우고 끊김 예약을 다시 건다.
+window.addEventListener('pagehide', ()=>{
+  if(!playerId || kicked) return;
+  try{ update(roomRef(ROOM, 'players', playerId), { offlineAt: OFFLINE_MARK }).catch(()=>{}); }catch(_e){}
+});
+window.addEventListener('pageshow', (ev)=>{
+  if(!ev.persisted || !playerId || kicked) return;
+  registerDisconnect();
+});
 
 function handleRemovedFromRoster(){
   if(kicked) return; // 중복 알림 방지
