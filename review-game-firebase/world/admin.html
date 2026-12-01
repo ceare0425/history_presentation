@@ -213,7 +213,7 @@
 <div id="authGate" class="auth-gate">
   <div class="auth-box">
     <div class="auth-msg">🧑‍🏫 선생님인지 확인하고 있어요</div>
-    <input type="password" id="authInput" autocomplete="off" placeholder="비밀번호" inputmode="numeric">
+    <input type="text" style="-webkit-text-security:disc;text-security:disc;" spellcheck="false" autocapitalize="off" autocorrect="off" id="authInput" autocomplete="off" placeholder="비밀번호" inputmode="numeric">
     <div class="auth-err" id="authErr"></div>
     <button type="button" id="authOk">확인</button>
   </div>
@@ -2415,7 +2415,7 @@ function askCoinPassword(summary){
     gate.className = 'auth-gate';
     gate.innerHTML = '<div class="auth-box"><div class="auth-msg">🔐 코인 지급 2차 확인</div>'
       + '<div class="coin-pw-sum" style="white-space:pre-line; text-align:left; font-size:.85rem; margin-bottom:10px;"></div>'
-      + '<input type="password" autocomplete="off" placeholder="관리자 비밀번호" inputmode="numeric">'
+      + '<input type="text" style="-webkit-text-security:disc;text-security:disc;" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" placeholder="관리자 비밀번호" inputmode="numeric">'
       + '<div class="auth-err"></div>'
       + '<button type="button" class="coin-pw-ok">확인하고 진행</button>'
       + '<button type="button" class="coin-pw-cancel" style="background:#e5e7eb; color:#374151;">취소</button></div>';
