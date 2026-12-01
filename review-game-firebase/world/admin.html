@@ -213,7 +213,7 @@
 <div id="authGate" class="auth-gate">
   <div class="auth-box">
     <div class="auth-msg">🧑‍🏫 선생님인지 확인하고 있어요</div>
-    <input type="text" style="-webkit-text-security:disc;text-security:disc;" spellcheck="false" autocapitalize="off" autocorrect="off" id="authInput" autocomplete="off" placeholder="비밀번호" inputmode="numeric">
+    <input type="text" spellcheck="false" autocapitalize="off" autocorrect="off" id="authInput" autocomplete="off" placeholder="비밀번호" inputmode="numeric">
     <div class="auth-err" id="authErr"></div>
     <button type="button" id="authOk">확인</button>
   </div>
@@ -226,6 +226,18 @@
   var gate = document.getElementById('authGate');
   var input = document.getElementById('authInput');
   var err = document.getElementById('authErr');
+  // 모바일 키보드가 마지막 글자를 잠깐 보여 주지 못하게: 입력칸에는 항상 ●만 두고 실제 값은 el._real에 보관
+  function maskPw(el){
+    el._real = '';
+    el.addEventListener('input', function(){
+      var v = el.value, p = 0;
+      while(p < v.length && p < el._real.length && v[p] === '●') p++;
+      el._real = el._real.slice(0, p) + v.slice(p).replace(/●/g, '');
+      el.value = '●'.repeat(el._real.length);
+    });
+  }
+  window.__maskPw = maskPw;
+  maskPw(input);
   async function hashPw(pw){
     var enc = new TextEncoder();
     var key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
@@ -238,10 +250,10 @@
     if(busy) return;
     busy = true;
     var ok = false;
-    try{ ok = PW_HASH.indexOf(await hashPw(input.value)) !== -1; }catch(e){}
+    try{ ok = PW_HASH.indexOf(await hashPw(input._real)) !== -1; }catch(e){}
     busy = false;
     if(ok){ gate.remove(); }
-    else{ err.textContent = '비밀번호가 틀렸습니다.'; input.value=''; input.focus(); }
+    else{ err.textContent = '비밀번호가 틀렸습니다.'; input.value=''; input._real=''; input.focus(); }
   }
   document.getElementById('authOk').addEventListener('click', tryAuth);
   input.addEventListener('keydown', function(ev){ if(ev.key==='Enter') tryAuth(); });
@@ -2415,22 +2427,23 @@ function askCoinPassword(summary){
     gate.className = 'auth-gate';
     gate.innerHTML = '<div class="auth-box"><div class="auth-msg">🔐 코인 지급 2차 확인</div>'
       + '<div class="coin-pw-sum" style="white-space:pre-line; text-align:left; font-size:.85rem; margin-bottom:10px;"></div>'
-      + '<input type="text" style="-webkit-text-security:disc;text-security:disc;" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" placeholder="관리자 비밀번호" inputmode="numeric">'
+      + '<input type="text" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" placeholder="관리자 비밀번호" inputmode="numeric">'
       + '<div class="auth-err"></div>'
       + '<button type="button" class="coin-pw-ok">확인하고 진행</button>'
       + '<button type="button" class="coin-pw-cancel" style="background:#e5e7eb; color:#374151;">취소</button></div>';
     gate.querySelector('.coin-pw-sum').textContent = summary;
     const input = gate.querySelector('input'), err = gate.querySelector('.auth-err');
+    window.__maskPw(input);
     let busy = false;
     const done = (v) => { gate.remove(); resolve(v); };
     const tryOk = async () => {
       if(busy) return;
       busy = true;
       let ok = false;
-      try{ ok = !!(window.__adminCheckPw && await window.__adminCheckPw(input.value)); }catch(_e){}
+      try{ ok = !!(window.__adminCheckPw && await window.__adminCheckPw(input._real || '')); }catch(_e){}
       busy = false;
       if(ok) done(true);
-      else { err.textContent = '비밀번호가 틀렸습니다.'; input.value = ''; input.focus(); }
+      else { err.textContent = '비밀번호가 틀렸습니다.'; input.value = ''; input._real = ''; input.focus(); }
     };
     gate.querySelector('.coin-pw-ok').onclick = tryOk;
     gate.querySelector('.coin-pw-cancel').onclick = () => done(false);
