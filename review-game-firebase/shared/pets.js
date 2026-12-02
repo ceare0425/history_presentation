@@ -1484,6 +1484,7 @@ export function mountPets(deps, opts){
   addCss();
 
   const base = () => `pets/${ident.cls}/${ident.name}`;
+  const ADMIN_CLS = ADMIN_VIEWERS[0].split('/')[0];   // 관리자 확인 계정이 있는 가짜 반 — 친구 목록에 '👑 관리자' 칸으로 노출
   const isAdminView = () => !!ident && ADMIN_VIEWERS.includes(ident.cls + '/' + ident.name);
   // 희귀 펫 해금 진행 상황 — 관리자 계정은 조건 없이 열림, 아직 기록을 못 불러왔으면 null
   const rareProg = (id) => isAdminView() ? { ok: true, text: '관리자 계정 · 조건 없이 열림' } : ext ? rareProgress(id, data, ext) : null;
@@ -1796,7 +1797,7 @@ export function mountPets(deps, opts){
     });
     return s;
   }
-  function clsLabel(c){ const [g, n] = String(c).split('-'); return `${g}학년 ${n}반`; }
+  function clsLabel(c){ if(c === ADMIN_CLS) return '👑 관리자'; const [g, n] = String(c).split('-'); return `${g}학년 ${n}반`; }
   // 상점 🛋️ 꾸미기: 위에 '내 방에 끼워 보면' 미리보기, 아래에 물건 목록 (사기를 눌러야만 결제)
   const SHOP_KINDS = [['paper', '🧱 벽지'], ['floor', '🟫 바닥'], ['window', '🪟 창문'], ['wall', '🖼️ 벽 장식'], ['furn', '🪑 가구 (왼쪽·오른쪽 자리, 2개까지)'], ['rug', '🟥 러그'], ['toy', '🧸 장난감']];
   const prevSlot = (kind) => kind === 'furn' ? 'left' : kind;
@@ -1843,7 +1844,7 @@ export function mountPets(deps, opts){
     // 관리자 계정은 다른 학년 친구 방도 갈 수 있다 (학년 선택 줄 추가)
     const grade = isAdminView() ? friendCls.split('-')[0] : ident.cls.split('-')[0];
     const gradePick = isAdminView() ? `<div class="pt-tabs pt-cls">${['1', '2', '3'].map(g => `<button type="button" class="pt-tab ${grade === g ? 'on' : ''}" data-fcls="${grade === g ? friendCls : g + '-1'}">${g}학년</button>`).join('')}</div>` : '';
-    const pick = gradePick + `<div class="pt-tabs pt-cls">${Array.from({ length: 10 }, (_, i) => `${grade}-${i + 1}`).map(c => `<button type="button" class="pt-tab ${friendCls === c ? 'on' : ''}" data-fcls="${c}">${c.split('-')[1]}반${c === ident.cls ? ' (우리 반)' : ''}</button>`).join('')}</div>`;
+    const pick = gradePick + `<div class="pt-tabs pt-cls">${Array.from({ length: 10 }, (_, i) => `${grade}-${i + 1}`).map(c => `<button type="button" class="pt-tab ${friendCls === c ? 'on' : ''}" data-fcls="${c}">${c.split('-')[1]}반${c === ident.cls ? ' (우리 반)' : ''}</button>`).join('')}<button type="button" class="pt-tab ${friendCls === ADMIN_CLS ? 'on' : ''}" data-fcls="${ADMIN_CLS}">👑 관리자</button></div>`;
     if(!friends){ if(!friendsBusy) loadFriends(); return pick + `<div class="pt-sec"><p class="pt-note">${clsLabel(friendCls)} 친구 방을 불러오는 중…</p></div>`; }
     if(friendSel){
       const f = friends.find(x => x.name === friendSel);
@@ -1926,7 +1927,7 @@ export function mountPets(deps, opts){
       const snap = await get(ref(db, `pets/${cls}`));
       if(me !== ident || cls !== (friendCls || me.cls)) return;
       const now = nowMs();
-      friends = Object.entries(snap.val() || {}).filter(([n]) => !(cls === me.cls && n === me.name)).map(([n, d]) => friendEntry(n, d || {}, now, cls)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      friends = Object.entries(snap.val() || {}).filter(([n]) => !(cls === me.cls && n === me.name) && (cls !== ADMIN_CLS || ADMIN_VIEWERS.includes(cls + '/' + n))).map(([n, d]) => friendEntry(n, d || {}, now, cls)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     }catch(_e){ friends = []; }
     friendsBusy = false;
     render();
