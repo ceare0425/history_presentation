@@ -21,6 +21,8 @@
   @media (max-width:860px){ .grid{ grid-template-columns:1fr; } }
   /* 모바일에서도 연습 현황 표(820px)를 펼친 때와 같은 폭·배율로 전체 화면을 고정 */
   @media (max-width:896px){ body.authed{ min-width:896px; } } /* 로그인 창은 제외: 입장 뒤에만 적용 */
+  /* 모바일은 896px 화면이 축소돼 보이므로 코인 주기의 학년·반 선택칸을 크게 해 손가락으로 누르기 쉽게 */
+  @media (max-width:896px){ body.authed #coinCard .row > div:first-child{ flex:0 0 300px !important; } body.authed #coinGradeSel, body.authed #coinClassSel{ width:100%; min-height:72px; font-size:1.6rem; margin-top:10px; } }
 
   .card{ background:var(--card); border-radius:14px; padding:18px; box-shadow:0 4px 16px rgba(30,60,114,.08); margin-bottom:16px; }
   .card h2{ font-size:1rem; margin:0 0 12px; color:var(--sky1); }
