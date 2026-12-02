@@ -458,8 +458,8 @@
   </details>
 
   <details class="card" style="grid-column:1 / -1" id="mailCard">
-    <summary class="card-h2" id="mailSum">⑨ 📮 코인 선물 승인</summary>
-    <div class="sub">학생이 친구에게 보낸 코인 선물이 여기 쌓여요. 학생 화면에는 '배송 중(1~2일)'으로 보이고, <b>승인하면 받는 학생에게 코인이 들어갑니다.</b> 코인은 보낼 때 이미 보낸 학생에게서 빠져 있고, <b>거절하면 보낸 학생에게 돌아가요.</b> 선물로 받은 코인은 '지금까지 모은 코인'(금돼지 해금)에는 더해지지 않아요.</div>
+    <summary class="card-h2" id="mailSum">⑨ 📮 선물 승인</summary>
+    <div class="sub">학생이 친구에게 보낸 선물(코인·밥·간식·약)이 여기 쌓여요. 학생 화면에는 '배송 중(1~2일)'으로 보이고, <b>승인하면 받는 학생의 📬 우편함에 도착합니다.</b> 코인·용품은 보낼 때 이미 보낸 학생에게서 빠져 있고, <b>거절하면 보낸 학생에게 돌아가요.</b> 선물로 받은 코인은 '지금까지 모은 코인'(금돼지 해금)에는 더해지지 않아요.</div>
     <div class="btnrow"><button type="button" id="mailAllBtn">✅ 대기 중인 선물 모두 승인</button></div>
     <div class="msg" id="mailMsg"></div>
     <div style="overflow-x:auto;">
@@ -568,7 +568,7 @@ import {
   teamInfo, teamStandings, activeBonus, TEAM_OPTIONS, ITEMS,
   presenceRef, chatRef, isOffline, sweepOfflinePlayers, watchForUpdate, runTransaction
 } from '../shared/lib.js?v=20261012b';
-import { PET_INFO, PET_ORDER, PET_RULES, PLACES, MOOD_LABEL, careNow, moodOf, roomCozy, petCanvas, drawRoom, drawPet, WISHES, dayKey } from '../shared/pets.js?v=20261202h';
+import { PET_INFO, PET_ORDER, PET_RULES, PLACES, MOOD_LABEL, careNow, moodOf, roomCozy, petCanvas, drawRoom, drawPet, WISHES, dayKey } from '../shared/pets.js?v=20261202i';
 import { buildTitleBook, unitDrawersHtml, UNIT_DRAWER_CSS, RARITY } from '../shared/titles.js?v=20261130c';
 
 const ROOM = 'world';
@@ -2548,21 +2548,23 @@ async function giveCoins(sign){
 el('coinGiveBtn').onclick = () => giveCoins(1);
 el('coinTakeBtn').onclick = () => giveCoins(-1);
 
-// ── ⑨ 📮 코인 선물 승인 (학생이 보낸 선물: giftMail/<키>, shared/pets.js의 '코인 선물하기') ──────────
+// ── ⑨ 📮 선물 승인 (학생이 보낸 선물: giftMail/<키>, shared/pets.js의 '코인 선물하기') ──────────
 // 보낼 때 보낸 학생의 코인이 먼저 빠지고 pets/<반>/<이름>/outbox/<키>에 '배송 중'으로 남는다.
 // 승인: giftMail 상태를 p→ok로 바꾼 사람만 받는 학생에게 코인(+알림)을 넣는다(두 번 눌러도 한 번만).
 // 거절/받는 학생 없음: 보낸 학생에게 코인을 돌려준다. 어느 쪽이든 보낸 학생의 outbox 항목은 지운다.
 let mailObj = {};
 const mailBusy = new Set();
 const fmtMailTime = (ts) => { const d = new Date(ts); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
+const giftKind = (m) => (m && m.k && PET_RULES.items[m.k]) ? m.k : 'coin';
+const giftLabel = (m) => giftKind(m) === 'coin' ? `🪙 ${m.a|0}` : `${PET_RULES.items[giftKind(m)].label} ${m.a|0}개`;
 const mailWho = (c, n) => `${escapeHtml(String(c||'').replace('-', '학년 '))}${c ? '반 ' : ''}${escapeHtml(n||'')}`;
 function renderMail(){
   const all = Object.entries(mailObj).filter(([,m]) => m && m.at).sort((a,b)=>a[1].at-b[1].at);
   const pend = all.filter(([,m]) => m.st === 'p');
   const sum = document.getElementById('mailSum');
-  if(sum) sum.textContent = '⑨ 📮 코인 선물 승인' + (pend.length ? ' 🔔' : '');
+  if(sum) sum.textContent = '⑨ 📮 선물 승인' + (pend.length ? ' 🔔' : '');
   el('mailRows').innerHTML = pend.length ? pend.map(([k,m]) =>
-    `<tr><td>${mailWho(m.fc,m.fn)}</td><td>${mailWho(m.tc,m.tn)}</td><td>🪙 ${m.a|0}</td><td>${fmtMailTime(m.at)}</td>`
+    `<tr><td>${mailWho(m.fc,m.fn)}</td><td>${mailWho(m.tc,m.tn)}</td><td>${giftLabel(m)}</td><td>${fmtMailTime(m.at)}</td>`
     + `<td><button type="button" data-mail-ok="${escapeHtml(k)}" ${mailBusy.has(k)?'disabled':''}>승인</button> <button type="button" class="secondary" data-mail-no="${escapeHtml(k)}" ${mailBusy.has(k)?'disabled':''}>거절</button></td></tr>`).join('')
     : '<tr><td colspan="5" class="muted">대기 중인 선물이 없어요.</td></tr>';
 }
@@ -2591,7 +2593,7 @@ async function mailProcess(k, approve){
         cur = cur || {};
         // 코인은 바로 넣지 않고 받는 학생의 📬 우편함에 둔다 — 학생이 직접 '수령'하면 그때 코인이 들어간다(수령 코인은 earned에 더하지 않음)
         cur.mailbox = cur.mailbox || {};
-        cur.mailbox[k] = { a: m.a|0, f: m.fn, fc: m.fc, at: now };
+        cur.mailbox[k] = Object.assign({ a: m.a|0, f: m.fn, fc: m.fc, at: now }, giftKind(m) === 'coin' ? {} : { k: giftKind(m) });
         return cur;
       });
     }
@@ -2601,15 +2603,21 @@ async function mailProcess(k, approve){
       const had = !!(cur.outbox && cur.outbox[k]);   // 학생 화면이 먼저 정리·환불했다면 다시 돌려주지 않는다
       if(had) delete cur.outbox[k];
       if(!toReceiver && had){
-        cur.coins = (cur.coins||0) + (m.a|0);
-        if(cur.giftDay && cur.giftDay.k === dayKey(m.at)){ cur.giftDay.a = Math.max(0, (cur.giftDay.a|0) - (m.a|0)); cur.giftDay.n = Math.max(0, (cur.giftDay.n|0) - 1); }
+        const gk = giftKind(m), same = cur.giftDay && cur.giftDay.k === dayKey(m.at);
+        if(gk === 'coin'){
+          cur.coins = (cur.coins||0) + (m.a|0);
+          if(same){ cur.giftDay.a = Math.max(0, (cur.giftDay.a|0) - (m.a|0)); cur.giftDay.n = Math.max(0, (cur.giftDay.n|0) - 1); }
+        } else {
+          cur.items = cur.items || {}; cur.items[gk] = (cur.items[gk]|0) + (m.a|0);
+          if(same) cur.giftDay.i = Math.max(0, (cur.giftDay.i|0) - (m.a|0));
+        }
         cur.gifts = cur.gifts || {};
-        cur.gifts['g' + now.toString(36) + Math.random().toString(36).slice(2,6)] = { a: m.a|0, bk: 1, r: approve ? '받는 친구를 찾을 수 없어요' : '선생님이 이번 선물은 보내지 않았어요', at: now };
+        cur.gifts['g' + now.toString(36) + Math.random().toString(36).slice(2,6)] = { a: m.a|0, ...(gk === 'coin' ? {} : { k: gk }), bk: 1, r: approve ? '받는 친구를 찾을 수 없어요' : '선생님이 이번 선물은 보내지 않았어요', at: now };
       }
       return cur;
     });
     msg.className = 'msg ok';
-    msg.textContent = toReceiver ? `✅ ${m.fn} → ${m.tn} 🪙${m.a} 전달했어요.` : (approve ? `${m.tn} 학생 기록이 없어 ${m.fn} 학생에게 돌려줬어요.` : `↩️ ${m.fn} 학생에게 🪙${m.a}를 돌려줬어요.`);
+    msg.textContent = toReceiver ? `✅ ${m.fn} → ${m.tn} ${giftLabel(m)} 전달했어요.` : (approve ? `${m.tn} 학생 기록이 없어 ${m.fn} 학생에게 돌려줬어요.` : `↩️ ${m.fn} 학생에게 ${giftLabel(m)}를 돌려줬어요.`);
   }catch(err){
     // 승인 표시만 하고 코인 이동에 실패했다면 다시 처리할 수 있게 대기로 되돌림
     if(claimed) try{ await runTransaction(ref(db, 'giftMail/' + k), cur => cur ? Object.assign({}, cur, { st: 'p' }) : cur); }catch(_e){}

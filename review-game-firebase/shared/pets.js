@@ -17,9 +17,9 @@
 //   hearts                      친구에게 받은 하트 합계 · heartDay: {k, by:{이름:true}} 오늘 하트 준 친구
 //   heartNews/<키>: {f, at}     받은 하트 알림 (띄우고 지움)
 //   heartLog/<키>: {f, c, at}   받은 하트 기록 (최근 PET_RULES.heartLogMax개만 남김, 펫 키우기 → 내 방에서 펼쳐 봄)
-//   outbox/<키>: {tn, tc, a, at}  친구에게 보내는 중인 코인 선물 (선생님이 승인하면 지워짐 — 코인은 보낼 때 먼저 빠져 있고, 거절되면 돌려받음)
-//   giftDay: {k, a, n}          오늘 보낸 선물 코인 합계·횟수 (한도 확인용)
-//   (선물 요청 본문은 giftMail/<키>: {fn, fc, tn, tc, a, at, st:'p'|'ok'|'no'} — 관리자 화면 ⑨에서 승인)
+//   outbox/<키>: {tn, tc, a, at, k}  친구에게 보내는 중인 선물(k 없으면 코인, 'rice'·'snack'·'med'면 그 용품 a개) (선생님이 승인하면 지워짐 — 코인은 보낼 때 먼저 빠져 있고, 거절되면 돌려받음)
+//   giftDay: {k, a, n, i}       오늘 보낸 선물 코인 합계·횟수 · 용품 개수(i) (한도 확인용)
+//   (선물 요청 본문은 giftMail/<키>: {fn, fc, tn, tc, a, at, k, st:'p'|'ok'|'no'} — 관리자 화면 ⑨에서 승인)
 //   items: {rice, snack, med}  가지고 있는 밥·간식·약 개수 (상점 용품)
 //   quizRange: ['<room>|<과목>|<주제>', …]  📝 오늘의 퀴즈 범위 (학생이 고름, 없으면 전체 범위)
 //   owned/<펫id>: {stage, exp, food, fun, energy, t, sleepUntil, at, poop, poopT, sick, walkUntil, walkNext}
@@ -34,7 +34,7 @@ export const PET_RULES = {
   classBonus: [50, 30, 15],// 수업 게임 개인전 1·2·3등 보너스
   teamBonus: 25,         // 수업 게임 팀전 1등 팀 보너스
   pigUnlock: 25000,      // 금돼지 해금: 누적 코인
-  gift: { min: 10, max: 50, dayMax: 100, dayCount: 3 },   // 🎁 친구에게 코인 선물: 한 번에 min~max · 하루 합계 dayMax · 하루 dayCount번 (선생님 승인 후 도착)
+  gift: { min: 10, max: 50, dayMax: 100, dayCount: 3, itemMax: 3, itemDay: 5 },   // 🎁 친구에게 선물: 코인은 한 번에 min~max · 하루 합계 dayMax · 하루 dayCount번 / 밥·간식·약은 한 번에 itemMax개 · 하루 합계 itemDay개 (선생님 승인 후 도착)
   heartLogMax: 20,       // 💌 받은 하트 기록은 최근 이만큼만 남김
   // 상점 용품 (상점에서만 살 수 있고, 펫이 있어야 산다 · 펫 키우기에서는 가진 용품만 쓴다)
   items: {
@@ -1626,11 +1626,9 @@ export function mountPets(deps, opts){
         if(!o) return;   // 이미 정리됨(선생님 화면이 먼저 처리)
         delete cur.outbox[k];
         if(refund){
-          const a = o.a | 0;
-          cur.coins = (cur.coins || 0) + a;
-          if(cur.giftDay && cur.giftDay.k === dayKey(o.at)){ cur.giftDay.a = Math.max(0, (cur.giftDay.a | 0) - a); cur.giftDay.n = Math.max(0, (cur.giftDay.n | 0) - 1); }
+          refundGift(cur, o);
           cur.gifts = cur.gifts || {};
-          cur.gifts['g' + now.toString(36) + Math.random().toString(36).slice(2, 6)] = { a, bk: 1, r: '선생님이 이번 선물은 보내지 않았어요', at: now };
+          cur.gifts['g' + now.toString(36) + Math.random().toString(36).slice(2, 6)] = Object.assign({ a: o.a | 0, bk: 1, r: '선생님이 이번 선물은 보내지 않았어요', at: now }, giftKindOf(o) === 'coin' ? {} : { k: giftKindOf(o) });
         }
         return cur;
       });
@@ -1639,24 +1637,46 @@ export function mountPets(deps, opts){
 
   // 📬 우편함: 선생님이 승인한 코인 선물을 받는 학생이 직접 수령한다 (key가 없으면 전부)
   async function claimMail(key){
-    let got = 0;
+    let got = 0, goods = {};
     const res = await tx((cur) => {
-      got = 0;
+      got = 0; goods = {};
       const box = cur.mailbox || {};
       const ks = key ? (box[key] ? [key] : []) : Object.keys(box);
       if(!ks.length) return;
-      ks.forEach(k => { got += (box[k].a | 0); delete box[k]; });
+      ks.forEach(k => {
+        const kd = giftKindOf(box[k]), n = box[k].a | 0;
+        if(kd === 'coin') got += n;
+        else { cur.items = cur.items || {}; cur.items[kd] = (cur.items[kd] | 0) + n; goods[kd] = (goods[kd] | 0) + n; }
+        delete box[k];
+      });
       cur.mailbox = box;
       cur.coins = (cur.coins || 0) + got;
       return cur;
     });
-    if(res && res.committed && got > 0) toast(`📬 코인 ${got}개를 받았어요!`, '🏪 상점에서 써 보세요');
+    if(!(res && res.committed)) return;
+    const gl = Object.keys(goods).map(kd => `${PET_RULES.items[kd].label} ${goods[kd]}개`);
+    if(got > 0) toast(`📬 코인 ${got}개를 받았어요!`, '🏪 상점에서 써 보세요');
+    if(gl.length) toast(`📬 ${gl.join(' · ')}를 받았어요!`, '🐾 펫 키우기에서 펫에게 줘 보세요');
+  }
+  // 선물 종류: 'coin'(기본) 또는 용품 id(rice·snack·med) — 옛 기록은 k가 없어서 코인
+  const giftKindOf = (x) => (x && x.k && PET_RULES.items[x.k]) ? x.k : 'coin';
+  const giftText = (x) => giftKindOf(x) === 'coin' ? `🪙${x.a | 0}` : `${PET_RULES.items[giftKindOf(x)].label} ${x.a | 0}개`;
+  // 보낸 선물이 돌아올 때(거절·실패): 코인이면 코인, 용품이면 용품을 돌려주고 오늘 한도도 되돌린다
+  function refundGift(cur, o){
+    const a = o.a | 0, kd = giftKindOf(o), same = cur.giftDay && cur.giftDay.k === dayKey(o.at);
+    if(kd === 'coin'){
+      cur.coins = (cur.coins || 0) + a;
+      if(same){ cur.giftDay.a = Math.max(0, (cur.giftDay.a | 0) - a); cur.giftDay.n = Math.max(0, (cur.giftDay.n | 0) - 1); }
+    } else {
+      cur.items = cur.items || {}; cur.items[kd] = (cur.items[kd] | 0) + a;
+      if(same) cur.giftDay.i = Math.max(0, (cur.giftDay.i | 0) - a);
+    }
   }
   function mailHtml(){
     const box = Object.entries(data.mailbox || {}).sort((a, b) => (a[1].at | 0) - (b[1].at | 0));
     if(!mailOpen) return '';
     if(!box.length) return `<div class="pt-note">📭 우편함이 비어 있어요</div>`;
-    return `<div class="pt-note" style="text-align:left;line-height:2">${box.map(([k, x]) => `🎁 <b>${escapeHtml((x.fc && x.fc !== ident.cls ? (String(x.fc).split('-')[1] || x.fc) + '반 ' : '') + (x.f || '친구'))}</b>님의 선물 🪙${x.a | 0} <button type="button" class="pt-act gold" data-mailget="${escapeHtml(k)}">받기</button>`).join('<br>')}</div>${box.length > 1 ? `<button type="button" class="pt-act go" data-mailget="all">📬 모두 받기 (🪙${box.reduce((n, [, x]) => n + (x.a | 0), 0)})</button>` : ''}`;
+    return `<div class="pt-note" style="text-align:left;line-height:2">${box.map(([k, x]) => `🎁 <b>${escapeHtml((x.fc && x.fc !== ident.cls ? (String(x.fc).split('-')[1] || x.fc) + '반 ' : '') + (x.f || '친구'))}</b>님의 선물 ${giftText(x)} <button type="button" class="pt-act gold" data-mailget="${escapeHtml(k)}">받기</button>`).join('<br>')}</div>${box.length > 1 ? `<button type="button" class="pt-act go" data-mailget="all">📬 모두 받기 (${box.length}개)</button>` : ''}`;
   }
   function showGifts(){
     const g = data.gifts || {};
@@ -1667,6 +1687,9 @@ export function mountPets(deps, opts){
       const x = g[k] || {}, a = x.a | 0;
       if(a === 0) return;
       if(x.f && a > 0) toast(`🎁 ${x.f}${x.fc && x.fc !== ident.cls ? '(' + x.fc.split('-')[1] + '반)' : ''}님이 코인 ${a}개를 선물했어요!`, '🏪 상점에서 써 보세요');
+      else if(x.bk && a > 0 && x.k && PET_RULES.items[x.k]){
+        toast(`📮 선물이 돌아왔어요 📦💦`, `${PET_RULES.items[x.k].label} ${a}개가 내 용품으로 다시 돌아왔어요!`);
+      }
       else if(x.bk && a > 0){   // 📮 반송된 선물 — 귀여운 문구 중 하나를 무작위로
         const back = [
           [`📮 택배 기사님이 선물을 들고 돌아왔어요 📦💦`, `🪙 ${a}코인이 반송되어 내 지갑으로 복귀!`],
@@ -1922,8 +1945,8 @@ export function mountPets(deps, opts){
       `<button type="button" class="pt-friend" data-friend="${escapeHtml(f.name)}"><b>${escapeHtml(f.name)}</b><span>${f.info ? escapeHtml(PET_INFO[f.info.id].names[f.info.s]) : '펫 없음'} · 🛋️${roomCozy(f.d.room)} · ❤️${f.d.hearts | 0}</span></button>`).join('')}</div>
       <button type="button" class="pt-act" data-freload="1" style="margin-top:8px">↻ 새로 불러오기</button></div>`;
   }
-  // 🎁 코인 선물 (선생님이 승인해야 도착 — 보낼 때 코인이 먼저 빠지고, 거절되면 돌아옴)
-  let giftOpen = false, giftCls = null, giftList = null, giftBusy = false, giftTo = null, giftAmt = PET_RULES.gift.min;
+  // 🎁 선물 (코인·밥·간식·약) — 선생님이 승인해야 도착, 보낼 때 먼저 빠지고 거절되면 돌아옴
+  let giftOpen = false, giftCls = null, giftList = null, giftBusy = false, giftTo = null, giftAmt = PET_RULES.gift.min, giftKind = 'coin';
   async function loadGiftList(){
     if(!ident || giftBusy) return;
     giftBusy = true;
@@ -1940,32 +1963,35 @@ export function mountPets(deps, opts){
   }
   function giftBoxHtml(){
     const R = PET_RULES.gift, dk = dayKey(nowMs()), gd = data.giftDay && data.giftDay.k === dk ? data.giftDay : { a: 0, n: 0 };
-    const head = `<h4>🎁 친구에게 코인 선물</h4>`;
-    if(!giftOpen) return `<div class="pt-sec">${head}<div class="pt-acts"><button type="button" class="pt-act" data-gtoggle="1">🎁 코인 선물하기</button></div>${outboxHtml()}</div>`;
+    const head = `<h4>🎁 친구에게 선물</h4>`;
+    if(!giftOpen) return `<div class="pt-sec">${head}<div class="pt-acts"><button type="button" class="pt-act" data-gtoggle="1">🎁 선물하기</button></div>${outboxHtml()}</div>`;
     if(!giftCls) giftCls = ident.cls;
     const grade = isAdminView() ? giftCls.split('-')[0] : ident.cls.split('-')[0];   // 관리자 확인 계정은 전체 학년
     const gradePick = isAdminView() ? `<div class="pt-tabs pt-cls">${['1', '2', '3'].map(g => `<button type="button" class="pt-tab ${grade === g ? 'on' : ''}" data-gcls="${grade === g ? giftCls : g + '-1'}">${g}학년</button>`).join('')}</div>` : '';
     const tabs = gradePick + `<div class="pt-tabs pt-cls">${Array.from({ length: 10 }, (_, i) => `${grade}-${i + 1}`).map(c => `<button type="button" class="pt-tab ${giftCls === c ? 'on' : ''}" data-gcls="${c}">${c.split('-')[1]}반${c === ident.cls ? ' (우리 반)' : ''}</button>`).join('')}</div>`;
     if(!giftList && !giftBusy) loadGiftList();
-    const left = Math.max(0, R.dayMax - (gd.a | 0)), nLeft = Math.max(0, R.dayCount - (gd.n | 0));
-    const amts = [10, 20, 30, 50].filter(v => v >= R.min && v <= R.max);
+    const left = Math.max(0, R.dayMax - (gd.a | 0)), nLeft = Math.max(0, R.dayCount - (gd.n | 0)), iLeft = Math.max(0, R.itemDay - (gd.i | 0));
+    const isCoin = giftKind === 'coin', have = isCoin ? (data.coins | 0) : ((data.items || {})[giftKind] | 0);
+    const amts = isCoin ? [10, 20, 30, 50].filter(v => v >= R.min && v <= R.max) : Array.from({ length: R.itemMax }, (_, i) => i + 1);
+    const kinds = [['coin', '🪙 코인', data.coins | 0]].concat(Object.keys(PET_RULES.items).map(kd => [kd, PET_RULES.items[kd].label, (data.items || {})[kd] | 0]));
+    const kindTabs = `<div class="pt-note">무엇을 선물할까요?</div><div class="pt-acts">${kinds.map(([kd, lb, n]) => `<button type="button" class="pt-act ${giftKind === kd ? 'warn' : ''}" data-gkind="${kd}">${lb}${kd === 'coin' ? '' : ` (${n})`}</button>`).join('')}</div>`;
     // 반을 바꿀 때 화면이 위아래로 출렁이지 않도록, 목록 칸은 불러오는 중·없음·있음 모두 같은 높이로 고정
     const boxIn = !giftList ? '<div class="pt-note">친구 목록을 불러오는 중…</div>'
       : giftList.length ? `<div class="pt-acts">${giftList.map(n => `<button type="button" class="pt-act ${giftTo === n ? 'warn' : ''}" data-gname="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}</div>`
       : '<div class="pt-note">이 반에는 아직 펫 기록이 있는 친구가 없어요.</div>';
     const chips = `<div class="pt-note" style="min-height:1.4em">받을 친구를 눌러 주세요${giftTo ? ` · 선택: <b>${escapeHtml(giftTo)}</b>` : ''}</div><div style="height:130px;overflow-y:auto;margin:6px 0">${boxIn}</div>`;
-    return `<div class="pt-sec">${head}${tabs}
+    return `<div class="pt-sec">${head}${kindTabs}${tabs}
       ${chips}
-      <div class="pt-note">몇 코인을 선물할까요? (오늘 남은 한도 ${left}코인 · ${nLeft}번)</div>
-      <div class="pt-acts">${amts.map(v => `<button type="button" class="pt-act ${giftAmt === v ? 'warn' : ''}" data-gamt="${v}" ${v > (data.coins | 0) ? 'disabled' : ''}>🪙 ${v}</button>`).join('')}</div>
+      <div class="pt-note">${isCoin ? `몇 코인을 선물할까요? (오늘 남은 한도 ${left}코인 · ${nLeft}번)` : `${PET_RULES.items[giftKind].label}을(를) 몇 개 선물할까요? (오늘 남은 한도 ${iLeft}개)`}</div>
+      <div class="pt-acts">${amts.map(v => `<button type="button" class="pt-act ${giftAmt === v ? 'warn' : ''}" data-gamt="${v}" ${v > have || (!isCoin && v > iLeft) ? 'disabled' : ''}>${isCoin ? '🪙 ' + v : v + '개'}</button>`).join('')}</div>
       <div class="pt-acts" style="margin-top:6px"><button type="button" class="pt-act warn" data-gsend="1" ${giftTo ? '' : 'disabled'}>📮 보내기</button><button type="button" class="pt-act" data-gcancel="1">닫기</button></div>
-      <div class="pt-note">선물은 우편처럼 <b>1~2일 뒤</b>에 도착해요. 보낼 때 내 코인이 먼저 빠지고, 못 보내게 되면 돌려받아요. 다른 반 친구에게도 보낼 수 있어요.</div>
+      <div class="pt-note">선물은 우편처럼 <b>1~2일 뒤</b>에 도착해요. 보낼 때 내 코인(또는 용품)이 먼저 빠지고, 못 보내게 되면 돌려받아요. 다른 반 친구에게도 보낼 수 있어요.</div>
       <div class="pt-msg">${escapeHtml(msg)}</div>${outboxHtml()}</div>`;
   }
   function outboxHtml(){
     const rows = Object.entries(data.outbox || {}).sort((a, b) => (a[1].at | 0) - (b[1].at | 0));
     if(!rows.length) return '';
-    return `<div style="margin-top:10px"><b>📮 보내는 중인 선물 (${rows.length})</b><div class="pt-note">${rows.map(([, o]) => `${o.tc && o.tc !== ident.cls ? escapeHtml(o.tc.split('-')[1]) + '반 ' : ''}${escapeHtml(o.tn)}에게 🪙${o.a | 0} — 배송 중 (1~2일 걸려요)`).join('<br>')}</div></div>`;
+    return `<div style="margin-top:10px"><b>📮 보내는 중인 선물 (${rows.length})</b><div class="pt-note">${rows.map(([, o]) => `${o.tc && o.tc !== ident.cls ? escapeHtml(o.tc.split('-')[1]) + '반 ' : ''}${escapeHtml(o.tn)}에게 ${giftText(o)} — 배송 중 (1~2일 걸려요)`).join('<br>')}</div></div>`;
   }
   // 하트 준 사람 표시 키: 다른 반 동명이인과 겹치지 않게 반까지 넣는다
   const heartKey = () => nameKey(ident.cls + '_' + ident.name);
@@ -2753,26 +2779,34 @@ export function mountPets(deps, opts){
       return;
     }
     if(kind === 'gift'){
-      const R = PET_RULES.gift, fname = id, a = giftAmt | 0, me = ident;
-      const fcls = giftCls || me.cls;
-      if(!(a >= R.min && a <= R.max) || (fname === me.name && fcls === me.cls)) return;
+      const R = PET_RULES.gift, fname = id, a = giftAmt | 0, me = ident, kd = giftKind;
+      const fcls = giftCls || me.cls, isCoin = kd === 'coin';
+      if(!isCoin && !PET_RULES.items[kd]) return;
+      if(!(isCoin ? (a >= R.min && a <= R.max) : (a >= 1 && a <= R.itemMax)) || (fname === me.name && fcls === me.cls)) return;
       const gid = 'm' + nowMs().toString(36) + Math.random().toString(36).slice(2, 6);
       let why = '';
       const res = await tx((cur, now) => {
         why = '';
-        const dk = dayKey(now), gd = (cur.giftDay && cur.giftDay.k === dk) ? cur.giftDay : { k: dk, a: 0, n: 0 };
-        if((cur.coins || 0) < a){ why = '코인이 모자라요'; return; }
-        if((gd.n | 0) >= R.dayCount){ why = `선물은 하루에 ${R.dayCount}번까지 보낼 수 있어요`; return; }
-        if((gd.a | 0) + a > R.dayMax){ why = `하루에 보낼 수 있는 선물은 ${R.dayMax}코인까지예요`; return; }
-        cur.coins -= a; gd.a = (gd.a | 0) + a; gd.n = (gd.n | 0) + 1; cur.giftDay = gd;
-        cur.outbox = cur.outbox || {}; cur.outbox[gid] = { tn: fname, tc: fcls, a, at: now };
+        const dk = dayKey(now), gd = (cur.giftDay && cur.giftDay.k === dk) ? cur.giftDay : { k: dk, a: 0, n: 0, i: 0 };
+        if(isCoin){
+          if((cur.coins || 0) < a){ why = '코인이 모자라요'; return; }
+          if((gd.n | 0) >= R.dayCount){ why = `코인 선물은 하루에 ${R.dayCount}번까지 보낼 수 있어요`; return; }
+          if((gd.a | 0) + a > R.dayMax){ why = `하루에 보낼 수 있는 코인 선물은 ${R.dayMax}코인까지예요`; return; }
+          cur.coins -= a; gd.a = (gd.a | 0) + a; gd.n = (gd.n | 0) + 1;
+        } else {
+          if(((cur.items || {})[kd] | 0) < a){ why = `${PET_RULES.items[kd].label}이(가) 모자라요`; return; }
+          if((gd.i | 0) + a > R.itemDay){ why = `하루에 보낼 수 있는 용품 선물은 ${R.itemDay}개까지예요`; return; }
+          cur.items[kd] -= a; gd.i = (gd.i | 0) + a;
+        }
+        cur.giftDay = gd;
+        cur.outbox = cur.outbox || {}; cur.outbox[gid] = isCoin ? { tn: fname, tc: fcls, a, at: now } : { tn: fname, tc: fcls, a, at: now, k: kd };
         return cur;
       });
       if(!(res && res.committed)){ setMsg('🎁 ' + (why || '지금은 보낼 수 없어요')); return; }
-      const mail = await runTransaction(ref(db, `giftMail/${gid}`), (cur) => cur ? undefined : { fn: me.name, fc: me.cls, tn: fname, tc: fcls, a, at: nowMs(), st: 'p' }).catch(() => null);
+      const mail = await runTransaction(ref(db, `giftMail/${gid}`), (cur) => cur ? undefined : Object.assign({ fn: me.name, fc: me.cls, tn: fname, tc: fcls, a, at: nowMs(), st: 'p' }, isCoin ? {} : { k: kd })).catch(() => null);
       if(!(mail && mail.committed)){
-        await tx((cur) => { if(!(cur.outbox && cur.outbox[gid])) return; delete cur.outbox[gid]; cur.coins = (cur.coins || 0) + a; if(cur.giftDay){ cur.giftDay.a = Math.max(0, (cur.giftDay.a | 0) - a); cur.giftDay.n = Math.max(0, (cur.giftDay.n | 0) - 1); } return cur; });
-        setMsg('🎁 선물을 보내지 못했어요. 코인은 그대로예요'); return;
+        await tx((cur) => { const o = cur.outbox && cur.outbox[gid]; if(!o) return; delete cur.outbox[gid]; refundGift(cur, o); return cur; });
+        setMsg('🎁 선물을 보내지 못했어요. 내 것은 그대로예요'); return;
       }
       giftTo = null;
       render();
@@ -3093,7 +3127,8 @@ export function mountPets(deps, opts){
       if(b.dataset.heart){ act('heart', b.dataset.heart); return; }
       if(b.dataset.mailtoggle){ mailOpen = !mailOpen; render(); return; }
       if(b.dataset.mailget){ claimMail(b.dataset.mailget === 'all' ? null : b.dataset.mailget); return; }
-      if(b.dataset.gtoggle){ giftOpen = true; giftTo = null; giftAmt = PET_RULES.gift.min; giftCls = null; giftList = null; render(); return; }
+      if(b.dataset.gkind){ giftKind = b.dataset.gkind; giftAmt = giftKind === 'coin' ? PET_RULES.gift.min : 1; render(); return; }
+      if(b.dataset.gtoggle){ giftOpen = true; giftTo = null; giftKind = 'coin'; giftAmt = PET_RULES.gift.min; giftCls = null; giftList = null; render(); return; }
       if(b.dataset.gcls){ giftCls = b.dataset.gcls; giftList = null; giftTo = null; render(); return; }
       if(b.dataset.gname){ giftTo = giftTo === b.dataset.gname ? null : b.dataset.gname; render(); return; }
       if(b.dataset.gamt){ giftAmt = +b.dataset.gamt; render(); return; }
