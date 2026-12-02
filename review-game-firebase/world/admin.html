@@ -17,6 +17,7 @@
   }
   h1{ font-size:1.3rem; margin:0 0 4px; }
   .sub{ color:var(--sub); font-size:.85rem; margin-bottom:18px; }
+  @media (max-width:896px){ #coinRows input[type=checkbox], #coinAll{ width:30px; height:30px; } #coinRows td{ padding:14px 6px; } #coinRows tr{ cursor:pointer; } }
   .grid{ display:grid; grid-template-columns:340px 1fr; gap:18px; align-items:start; }
   @media (max-width:896px){ .grid{ grid-template-columns:1fr; } }
   /* 모바일 배율 고정(896px)은 로그인 성공 뒤 viewport 메타를 width=896으로 바꿔서 처리 */
@@ -2417,6 +2418,14 @@ el('coinRows').addEventListener('change', e => {
   if(n == null) return;
   if(e.target.checked) coinState.checked.add(n); else coinState.checked.delete(n);
   renderCoinRows();
+});
+// 모바일에서 작은 체크박스 대신 행 아무 곳이나 눌러도 선택되게
+el('coinRows').addEventListener('click', e => {
+  if(e.target.closest('input')) return;
+  const tr = e.target.closest('tr'); const cb = tr && tr.querySelector('input[data-coin-name]');
+  if(!cb) return;
+  cb.checked = !cb.checked;
+  cb.dispatchEvent(new Event('change', { bubbles:true }));
 });
 el('coinAll').onchange = () => {
   const names = [...new Set([...Object.keys(coinState.roster), ...Object.keys(coinState.pets)])];
