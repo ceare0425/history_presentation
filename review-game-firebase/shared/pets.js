@@ -1857,32 +1857,54 @@ export function mountPets(deps, opts){
             <div class="pt-bar"><span style="text-align:left">🛋️ 아늑함</span><i><b class="exp" style="width:${Math.min(100, roomCozy(f.d.room) / 18 * 100)}%"></b></i><span>${roomCozy(f.d.room)}</span></div>
             <div class="pt-bar"><span style="text-align:left">❤️ 하트</span><span class="pt-poops">받은 하트 ${f.d.hearts | 0}개</span><span></span></div>
             <div class="pt-acts"><button type="button" class="pt-act ${gave ? '' : 'warn'}" data-heart="${escapeHtml(f.name)}" ${gave ? 'disabled' : ''}>${gave ? '❤️ 오늘 하트를 줬어요' : `❤️ 하트 주기 <small>(친구 펫 기분 +${PET_RULES.heartFun})</small>`}</button></div>
-            ${giftBoxHtml(f)}
             <div class="pt-msg">${escapeHtml(msg)}</div>
-          </div></div>${outboxHtml()}<div class="pt-note">하트는 친구 한 명에게 하루에 한 번 줄 수 있어요. 같은 학년 다른 반 친구에게도 줄 수 있어요.</div></div>`;
+          </div></div><div class="pt-note">하트는 친구 한 명에게 하루에 한 번 줄 수 있어요. 같은 학년 다른 반 친구에게도 줄 수 있어요.</div></div>`;
       }
     }
     if(!friends.length) return pick + `<div class="pt-sec"><p class="pt-note">아직 ${clsLabel(friendCls)}에는 펫 기록이 있는 친구가 없어요.</p></div>`;
-    return pick + outboxHtml() + `<div class="pt-sec"><h4>🏘️ ${clsLabel(friendCls)}${friendCls === ident.cls ? '(우리 반)' : ''} 친구 방 (${friends.length}명)</h4><div class="pt-note">친구를 누르면 그 친구 방에 놀러 가요</div><div class="pt-friends">${friends.map(f =>
+    return pick + `<div class="pt-sec"><h4>🏘️ ${clsLabel(friendCls)}${friendCls === ident.cls ? '(우리 반)' : ''} 친구 방 (${friends.length}명)</h4><div class="pt-note">친구를 누르면 그 친구 방에 놀러 가요</div><div class="pt-friends">${friends.map(f =>
       `<button type="button" class="pt-friend" data-friend="${escapeHtml(f.name)}"><b>${escapeHtml(f.name)}</b><span>${f.info ? escapeHtml(PET_INFO[f.info.id].names[f.info.s]) : '펫 없음'} · 🛋️${roomCozy(f.d.room)} · ❤️${f.d.hearts | 0}</span></button>`).join('')}</div>
       <button type="button" class="pt-act" data-freload="1" style="margin-top:8px">↻ 새로 불러오기</button></div>`;
   }
   // 🎁 코인 선물 (선생님이 승인해야 도착 — 보낼 때 코인이 먼저 빠지고, 거절되면 돌아옴)
-  let giftTo = null, giftAmt = PET_RULES.gift.min;
-  function giftBoxHtml(f){
+  let giftOpen = false, giftCls = null, giftList = null, giftBusy = false, giftTo = null, giftAmt = PET_RULES.gift.min;
+  async function loadGiftList(){
+    if(!ident || giftBusy) return;
+    giftBusy = true;
+    const me = ident, cls = giftCls || me.cls;
+    let list = [];
+    try{
+      const snap = await get(ref(db, `pets/${cls}`));
+      list = Object.keys(snap.val() || {}).filter(n => !(cls === me.cls && n === me.name)).sort((a, b) => a.localeCompare(b, 'ko'));
+    }catch(_e){}
+    giftBusy = false;
+    if(me !== ident || cls !== (giftCls || me.cls)) return;
+    giftList = list;
+    render();
+  }
+  function giftBoxHtml(){
     const R = PET_RULES.gift, dk = dayKey(nowMs()), gd = data.giftDay && data.giftDay.k === dk ? data.giftDay : { a: 0, n: 0 };
-    if(f.name === ident.name && f.cls === ident.cls) return '';
-    if(giftTo !== f.name) return `<div class="pt-acts"><button type="button" class="pt-act" data-gopen="${escapeHtml(f.name)}">🎁 코인 선물하기</button></div>`;
-    const left = R.dayMax - gd.a, amts = [10, 20, 30, 50].filter(v => v >= R.min && v <= R.max);
-    return `<div class="pt-acts" style="flex-direction:column;align-items:stretch;gap:6px"><div>🎁 몇 코인을 선물할까요? <small>(오늘 남은 한도 ${Math.max(0, left)}코인 · ${Math.max(0, R.dayCount - gd.n)}번)</small></div>
+    const head = `<h4>🎁 친구에게 코인 선물</h4>`;
+    if(!giftOpen) return `<div class="pt-sec">${head}<div class="pt-acts"><button type="button" class="pt-act" data-gtoggle="1">🎁 코인 선물하기</button></div>${outboxHtml()}</div>`;
+    if(!giftCls) giftCls = ident.cls;
+    const grade = ident.cls.split('-')[0];
+    const tabs = `<div class="pt-tabs pt-cls">${Array.from({ length: 10 }, (_, i) => `${grade}-${i + 1}`).map(c => `<button type="button" class="pt-tab ${giftCls === c ? 'on' : ''}" data-gcls="${c}">${c.split('-')[1]}반${c === ident.cls ? ' (우리 반)' : ''}</button>`).join('')}</div>`;
+    if(!giftList){ if(!giftBusy) loadGiftList(); return `<div class="pt-sec">${head}${tabs}<p class="pt-note">친구 목록을 불러오는 중…</p></div>`; }
+    const left = Math.max(0, R.dayMax - (gd.a | 0)), nLeft = Math.max(0, R.dayCount - (gd.n | 0));
+    const amts = [10, 20, 30, 50].filter(v => v >= R.min && v <= R.max);
+    const opts = `<option value="">친구를 골라 주세요</option>` + giftList.map(n => `<option value="${escapeHtml(n)}" ${giftTo === n ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('');
+    return `<div class="pt-sec">${head}${tabs}
+      <div style="margin:8px 0"><select data-gsel="1" style="width:100%;padding:8px;font-size:1rem">${opts}</select>${giftList.length ? '' : '<div class="pt-note">이 반에는 아직 펫 기록이 있는 친구가 없어요.</div>'}</div>
+      <div class="pt-note">몇 코인을 선물할까요? (오늘 남은 한도 ${left}코인 · ${nLeft}번)</div>
       <div class="pt-acts">${amts.map(v => `<button type="button" class="pt-act ${giftAmt === v ? 'warn' : ''}" data-gamt="${v}" ${v > (data.coins | 0) ? 'disabled' : ''}>🪙 ${v}</button>`).join('')}</div>
-      <div class="pt-acts"><button type="button" class="pt-act warn" data-gsend="${escapeHtml(f.name)}">📮 보내기</button><button type="button" class="pt-act" data-gcancel="1">취소</button></div>
-      <small>선물은 우편처럼 <b>1~2일 뒤</b>에 도착해요. 보낼 때 내 코인이 먼저 빠지고, 못 보내게 되면 돌려받아요.</small></div>`;
+      <div class="pt-acts" style="margin-top:6px"><button type="button" class="pt-act warn" data-gsend="1" ${giftTo ? '' : 'disabled'}>📮 보내기</button><button type="button" class="pt-act" data-gcancel="1">닫기</button></div>
+      <div class="pt-note">선물은 우편처럼 <b>1~2일 뒤</b>에 도착해요. 보낼 때 내 코인이 먼저 빠지고, 못 보내게 되면 돌려받아요. 다른 반 친구에게도 보낼 수 있어요.</div>
+      <div class="pt-msg">${escapeHtml(msg)}</div>${outboxHtml()}</div>`;
   }
   function outboxHtml(){
     const rows = Object.entries(data.outbox || {}).sort((a, b) => (a[1].at | 0) - (b[1].at | 0));
     if(!rows.length) return '';
-    return `<div class="pt-sec"><h4>📮 보내는 중인 선물 (${rows.length})</h4><div class="pt-note">${rows.map(([, o]) => `${o.tc && o.tc !== ident.cls ? escapeHtml(o.tc.split('-')[1]) + '반 ' : ''}${escapeHtml(o.tn)}에게 🪙${o.a | 0} — 배송 중 (1~2일 걸려요)`).join('<br>')}</div></div>`;
+    return `<div style="margin-top:10px"><b>📮 보내는 중인 선물 (${rows.length})</b><div class="pt-note">${rows.map(([, o]) => `${o.tc && o.tc !== ident.cls ? escapeHtml(o.tc.split('-')[1]) + '반 ' : ''}${escapeHtml(o.tn)}에게 🪙${o.a | 0} — 배송 중 (1~2일 걸려요)`).join('<br>')}</div></div>`;
   }
   // 하트 준 사람 표시 키: 다른 반 동명이인과 겹치지 않게 반까지 넣는다
   const heartKey = () => nameKey(ident.cls + '_' + ident.name);
@@ -2465,6 +2487,7 @@ export function mountPets(deps, opts){
     } else if(showCare && careTab === 'care'){
       h += `<div class="pt-sec"><h4>🐾 데려가는 펫</h4><div class="pt-note">아직 펫이 없어요. ${showShop ? '아래 상점에서' : '상점에서'} 골라 보세요! 펫이 생기면 수업 게임 전광판과 혼자 연습 화면에 내 캐릭터로 나와요.</div>${showShop ? '' : '<button type="button" class="pt-act gold" data-view="shop">🏪 상점으로 가기</button>'}</div>`;
     }
+    if(showCare && careTab === 'care') h += `<div data-giftbox="1">${giftBoxHtml()}</div>`;
     const ownIds = showCare && careTab === 'care' ? PET_ORDER.filter(id => owned[id]) : [];
     if(ownIds.length){
       h += `<div class="pt-sec"><h4>📦 내가 가진 펫 (${ownIds.length})</h4><div class="pt-note">누르면 그 펫을 데려가요</div><div class="pt-owned">${ownIds.map(id => {
@@ -2663,8 +2686,7 @@ export function mountPets(deps, opts){
     }
     if(kind === 'gift'){
       const R = PET_RULES.gift, fname = id, a = giftAmt | 0, me = ident;
-      const fe = friends && friends.find(x => x.name === fname);
-      const fcls = (fe && fe.cls) || me.cls;
+      const fcls = giftCls || me.cls;
       if(!(a >= R.min && a <= R.max) || (fname === me.name && fcls === me.cls)) return;
       const gid = 'm' + nowMs().toString(36) + Math.random().toString(36).slice(2, 6);
       let why = '';
@@ -3001,10 +3023,11 @@ export function mountPets(deps, opts){
       if(b.dataset.freload){ friends = null; render(); return; }
       if(b.dataset.fcls){ friendCls = b.dataset.fcls; friends = null; friendSel = null; msg = ''; render(); return; }
       if(b.dataset.heart){ act('heart', b.dataset.heart); return; }
-      if(b.dataset.gopen){ giftTo = b.dataset.gopen; giftAmt = PET_RULES.gift.min; render(); return; }
+      if(b.dataset.gtoggle){ giftOpen = true; giftTo = null; giftAmt = PET_RULES.gift.min; giftCls = null; giftList = null; render(); return; }
+      if(b.dataset.gcls){ giftCls = b.dataset.gcls; giftList = null; giftTo = null; render(); return; }
       if(b.dataset.gamt){ giftAmt = +b.dataset.gamt; render(); return; }
-      if(b.dataset.gcancel){ giftTo = null; render(); return; }
-      if(b.dataset.gsend){ act('gift', b.dataset.gsend); return; }
+      if(b.dataset.gcancel){ giftOpen = false; giftTo = null; render(); return; }
+      if(b.dataset.gsend){ if(giftTo) act('gift', giftTo); return; }
       if(b.dataset.hlog){ heartLogOpen = !heartLogOpen; render(); return; }
       if(b.dataset.own){ act('own', b.dataset.own); return; }
       if(b.dataset.qskip){ act('quiz', null); return; }
@@ -3035,6 +3058,7 @@ export function mountPets(deps, opts){
     });
     overlay.addEventListener('change', (e) => {   // 📝 퀴즈 범위 체크박스 (단원 전체 / 주제 하나)
       const t = e.target;
+      if(t && t.dataset && t.dataset.gsel){ giftTo = t.value || null; render(); return; }
       if(!qrOpen || !qrDraft || !t || !t.dataset) return;
       if(t.dataset.qru){ if(t.checked) qrDraft.add(t.dataset.qru); else qrDraft.delete(t.dataset.qru); render(); return; }
       if(t.dataset.qrchk){
@@ -3064,7 +3088,7 @@ export function mountPets(deps, opts){
       lastMood = m;
     }, 1000);
   }
-  function close(){ closeMini(); clearInterval(tickTimer); tickTimer = null; sceneCv = null; friendCv = null; friendSel = null; friends = null; friendCls = null; shopPrev = null; prevCv = null; if(overlay){ overlay.remove(); overlay = null; } }
+  function close(){ closeMini(); clearInterval(tickTimer); tickTimer = null; sceneCv = null; friendCv = null; friendSel = null; friends = null; friendCls = null; giftOpen = false; giftTo = null; giftCls = null; giftList = null; shopPrev = null; prevCv = null; if(overlay){ overlay.remove(); overlay = null; } }
   document.addEventListener('keydown', (e) => { if(e.key !== 'Escape') return; if(miniBox){ closeMini(); return; } if(overlay) close(); });
 
   const api = {
