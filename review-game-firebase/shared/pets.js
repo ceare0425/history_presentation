@@ -1343,6 +1343,11 @@ function addCss(){
   .pt-overlay button.pt-act.gold{ background:#ffcf3f; border-color:#e0a920; color:#5a3b00; }
   .pt-overlay button.pt-act:disabled{ opacity:.45; cursor:default; }
   .pt-overlay button.pt-act.noitem{ opacity:.55; }
+  .pt-guide{ list-style:none; margin:6px 0 0; padding:0; display:flex; flex-direction:column; gap:6px; }
+  .pt-guide li{ display:flex; align-items:center; gap:10px; background:#f8fafc; border:1px solid #e5e7eb; border-radius:12px; padding:8px 12px; }
+  .pt-guide .gi{ font-size:1.4rem; flex:0 0 auto; width:2em; text-align:center; }
+  .pt-guide li div{ display:flex; flex-direction:column; gap:1px; font-size:.85rem; color:#4b5563; line-height:1.4; }
+  .pt-guide li div b:first-child{ color:#1f2937; font-size:.9rem; }
   .pt-msg{ font-size:.82rem; color:#4b5563; min-height:1.1em; }
   .pt-owned{ display:flex; gap:8px; flex-wrap:wrap; }
   .pt-overlay button.pt-own{ width:auto; flex:0 0 auto; display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 8px 5px; border-radius:12px; border:2px solid #e5e7eb; background:#fff; color:#374151; font-size:.74rem; font-weight:700; cursor:pointer; transition:none; }
@@ -1898,7 +1903,7 @@ export function mountPets(deps, opts){
     const boxIn = !giftList ? '<div class="pt-note">친구 목록을 불러오는 중…</div>'
       : giftList.length ? `<div class="pt-acts">${giftList.map(n => `<button type="button" class="pt-act ${giftTo === n ? 'warn' : ''}" data-gname="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}</div>`
       : '<div class="pt-note">이 반에는 아직 펫 기록이 있는 친구가 없어요.</div>';
-    const chips = `<div class="pt-note" style="min-height:1.4em">받을 친구를 눌러 주세요${giftTo ? ` · 선택: <b>${escapeHtml(giftTo)}</b>` : ''}</div><div style="height:190px;overflow-y:auto;margin:6px 0">${boxIn}</div>`;
+    const chips = `<div class="pt-note" style="min-height:1.4em">받을 친구를 눌러 주세요${giftTo ? ` · 선택: <b>${escapeHtml(giftTo)}</b>` : ''}</div><div style="height:130px;overflow-y:auto;margin:6px 0">${boxIn}</div>`;
     return `<div class="pt-sec">${head}${tabs}
       ${chips}
       <div class="pt-note">몇 코인을 선물할까요? (오늘 남은 한도 ${left}코인 · ${nLeft}번)</div>
@@ -2415,7 +2420,7 @@ export function mountPets(deps, opts){
 
   function guideHtml(){
     const R = PET_RULES, now = nowMs();
-    let g = `<div class="pt-sec"><h4>📖 돌보는 방법</h4><div class="pt-note">데려간 펫과 함께 문제를 맞히면 경험치와 기분이 올라요 · 배부름·기분은 1시간에 1씩 줄어요 · ${R.poopEveryMs / 3600000}시간마다, 그리고 밥을 먹으면 똥을 싸요 · 똥이 ${R.sickPoop}개 쌓이거나 배부름이 0이 되면 아파요 · 산책은 ${R.walkCooldownMs / 60000}분에 한 번 (가끔 동전을 주워요) · 재우면 ${R.sleepMs / 60000}분 뒤 체력이 가득 차요</div></div>`;
+    let g = `<div class="pt-sec"><h4>📖 돌보는 방법</h4><ul class="pt-guide"><li><span class="gi">📚</span><div><b>경험치·기분</b><span>데려간 펫과 함께 문제를 맞히면 <b>경험치와 기분</b>이 올라요</span></div></li><li><span class="gi">🍙</span><div><b>배부름·기분</b><span>1시간에 <b>1씩</b> 줄어요</span></div></li><li><span class="gi">💩</span><div><b>똥</b><span>${R.poopEveryMs / 3600000}시간마다, 그리고 밥을 먹으면 싸요</span></div></li><li><span class="gi">🤒</span><div><b>아플 때</b><span>똥이 <b>${R.sickPoop}개</b> 쌓이거나 배부름이 <b>0</b>이 되면 아파요 → 💊 약을 먹여 주세요</span></div></li><li><span class="gi">🦮</span><div><b>산책</b><span><b>${R.walkCooldownMs / 60000}분</b>에 한 번 갈 수 있어요 (가끔 동전을 주워요)</span></div></li><li><span class="gi">💤</span><div><b>재우기</b><span>재우면 <b>${R.sleepMs / 60000}분</b> 뒤 체력이 가득 차요</span></div></li></ul></div>`;
     g += `<div class="pt-sec"><h4>🐾 펫 도감</h4><div class="pt-note">내가 가진 펫만 나와요 · 다 자란 모습은 펫을 끝까지 키워야 보여요</div><div class="pt-shop">`;
     const mine = PET_ORDER.filter(id => data.owned && data.owned[id]);
     if(!mine.length) g += '<div class="pt-note">아직 펫이 없어요. 상점에서 펫을 데려오면 여기에 나와요!</div>';
@@ -2443,7 +2448,7 @@ export function mountPets(deps, opts){
     const showCare = view !== 'shop', showShop = view === 'shop' || (view === 'all' && careTab === 'care');
     overlay.querySelector('.pt-head h3').textContent = VIEW_TITLE[view];
     if(showCare){
-      h += `<div class="pt-tabs pt-ctabs">${[['care', '🐾 돌보기'], ['att', '📅 출석'], ['quiz', '📝 퀴즈'], ['explore', '🗺️ 탐험'], ['game', '🎮 놀이'], ['room', '🏠 방 꾸미기'], ['friends', '🏘️ 친구 방'], ['guide', '📖 가이드']].map(([k, l]) => `<button type="button" class="pt-tab ${careTab === k ? 'on' : ''}" data-ctab="${k}">${l}</button>`).join('')}</div>`;
+      h += `<div class="pt-tabs pt-ctabs">${[['care', '🐾 돌보기'], ['guide', '📖 가이드'], ['att', '📅 출석'], ['quiz', '📝 퀴즈'], ['explore', '🗺️ 탐험'], ['game', '🎮 놀이'], ['room', '🏠 방 꾸미기'], ['friends', '🏘️ 친구 방']].map(([k, l]) => `<button type="button" class="pt-tab ${careTab === k ? 'on' : ''}" data-ctab="${k}">${l}</button>`).join('')}</div>`;
       if(careTab === 'room') h += roomHtml(info, now);
       if(careTab === 'friends') h += friendsHtml(now);
       if(careTab === 'att') h += attHtml(now);
