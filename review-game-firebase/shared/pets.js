@@ -1922,20 +1922,21 @@ export function mountPets(deps, opts){
     // 관리자 계정은 다른 학년 친구 방도 갈 수 있다 (학년 선택 줄 추가)
     const grade = isAdminView() ? friendCls.split('-')[0] : ident.cls.split('-')[0];
     const gradePick = isAdminView() ? `<div class="pt-tabs pt-cls">${['1', '2', '3'].map(g => `<button type="button" class="pt-tab ${grade === g ? 'on' : ''}" data-fcls="${grade === g ? friendCls : g + '-1'}">${g}학년</button>`).join('')}</div>` : '';
-    const pick = gradePick + `<div class="pt-tabs pt-cls">${Array.from({ length: 10 }, (_, i) => `${grade}-${i + 1}`).map(c => `<button type="button" class="pt-tab ${friendCls === c ? 'on' : ''}" data-fcls="${c}">${c.split('-')[1]}반${c === ident.cls ? ' (우리 반)' : ''}</button>`).join('')}<button type="button" class="pt-tab ${friendCls === ADMIN_CLS ? 'on' : ''}" data-fcls="${ADMIN_CLS}">👑 관리자</button></div>`;
+    const pick = gradePick + `<div class="pt-tabs pt-cls">${Array.from({ length: 10 }, (_, i) => `${grade}-${i + 1}`).filter(c => c !== ADMIN_CLS).map(c => `<button type="button" class="pt-tab ${friendCls === c ? 'on' : ''}" data-fcls="${c}">${c.split('-')[1]}반${c === ident.cls ? ' (우리 반)' : ''}</button>`).join('')}<button type="button" class="pt-tab ${friendCls === ADMIN_CLS ? 'on' : ''}" data-fcls="${ADMIN_CLS}">👑 관리자</button></div>`;
     if(!friends){ if(!friendsBusy) loadFriends(); return pick + `<div class="pt-sec" style="min-height:300px"><p class="pt-note">${clsLabel(friendCls)} 친구 방을 불러오는 중…</p></div>`; }
     if(friendSel){
       const f = friends.find(x => x.name === friendSel);
       if(f){
         const dk = dayKey(now), hd = f.d.heartDay;
-        const gave = !!(hd && hd.k === dk && hd.by && (hd.by[heartKey()] || (f.cls === ident.cls && hd.by[nameKey(ident.name)])));
+        const isSelf = f.cls === ident.cls && f.name === ident.name;   // 관리자 칸에서 내 방을 볼 때는 하트 불가
+        const gave = isSelf || !!(hd && hd.k === dk && hd.by && (hd.by[heartKey()] || (f.cls === ident.cls && hd.by[nameKey(ident.name)])));
         const pn = f.info ? PET_INFO[f.info.id].names[f.info.s] : '펫 없음';
         return `<div class="pt-sec"><button type="button" class="pt-act" data-fback="1">← ${clsLabel(f.cls)} 목록</button><h4>🏘️ ${f.cls !== ident.cls ? clsLabel(f.cls) + ' ' : ''}${escapeHtml(f.name)}의 방</h4>
           <div class="pt-mine"><div class="pt-big" data-slot="friend"></div><div class="pt-mine-info">
             <div class="pt-mine-name">${escapeHtml(pn)}<small>${f.info ? MOOD_LABEL[f.info.m] : ''}</small></div>
             <div class="pt-bar"><span style="text-align:left">🛋️ 아늑함</span><i><b class="exp" style="width:${Math.min(100, roomCozy(f.d.room) / 18 * 100)}%"></b></i><span>${roomCozy(f.d.room)}</span></div>
             <div class="pt-bar"><span style="text-align:left">❤️ 하트</span><span class="pt-poops">받은 하트 ${f.d.hearts | 0}개</span><span></span></div>
-            <div class="pt-acts"><button type="button" class="pt-act ${gave ? '' : 'warn'}" data-heart="${escapeHtml(f.name)}" ${gave ? 'disabled' : ''}>${gave ? '❤️ 오늘 하트를 줬어요' : `❤️ 하트 주기 <small>(친구 펫 기분 +${PET_RULES.heartFun})</small>`}</button></div>
+            <div class="pt-acts"><button type="button" class="pt-act ${gave ? '' : 'warn'}" data-heart="${escapeHtml(f.name)}" ${gave ? 'disabled' : ''}>${isSelf ? '❤️ 내 방이에요' : gave ? '❤️ 오늘 하트를 줬어요' : `❤️ 하트 주기 <small>(친구 펫 기분 +${PET_RULES.heartFun})</small>`}</button></div>
             <div class="pt-msg">${escapeHtml(msg)}</div>
           </div></div><div class="pt-note">하트는 친구 한 명에게 하루에 한 번 줄 수 있어요. 같은 학년 다른 반 친구에게도 줄 수 있어요.</div></div>`;
       }
@@ -1969,10 +1970,10 @@ export function mountPets(deps, opts){
       const ob = outboxHtml();
       return view === 'care' ? (ob ? `<div class="pt-sec">${ob}</div>` : '') : `<div class="pt-sec"><div class="pt-acts"><button type="button" class="pt-act" data-gtoggle="1">🎁 선물하기</button></div>${ob}</div>`;
     }
-    if(!giftCls) giftCls = ident.cls;
+    if(!giftCls) giftCls = ident.cls === ADMIN_CLS ? ident.cls.split('-')[0] + '-1' : ident.cls;
     const grade = isAdminView() ? giftCls.split('-')[0] : ident.cls.split('-')[0];   // 관리자 확인 계정은 전체 학년
     const gradePick = isAdminView() ? `<div class="pt-tabs pt-cls">${['1', '2', '3'].map(g => `<button type="button" class="pt-tab ${grade === g ? 'on' : ''}" data-gcls="${grade === g ? giftCls : g + '-1'}">${g}학년</button>`).join('')}</div>` : '';
-    const tabs = gradePick + `<div class="pt-tabs pt-cls">${Array.from({ length: 10 }, (_, i) => `${grade}-${i + 1}`).map(c => `<button type="button" class="pt-tab ${giftCls === c ? 'on' : ''}" data-gcls="${c}">${c.split('-')[1]}반${c === ident.cls ? ' (우리 반)' : ''}</button>`).join('')}</div>`;
+    const tabs = gradePick + `<div class="pt-tabs pt-cls">${Array.from({ length: 10 }, (_, i) => `${grade}-${i + 1}`).filter(c => c !== ADMIN_CLS).map(c => `<button type="button" class="pt-tab ${giftCls === c ? 'on' : ''}" data-gcls="${c}">${c.split('-')[1]}반${c === ident.cls ? ' (우리 반)' : ''}</button>`).join('')}</div>`;
     if(!giftList && !giftBusy) loadGiftList();
     const left = Math.max(0, R.dayMax - (gd.a | 0)), nLeft = Math.max(0, R.dayCount - (gd.n | 0)), iLeft = Math.max(0, R.itemDay - (gd.i | 0));
     const isCoin = giftKind === 'coin', have = isCoin ? (data.coins | 0) : ((data.items || {})[giftKind] | 0);
@@ -2012,7 +2013,7 @@ export function mountPets(deps, opts){
       const snap = await get(ref(db, `pets/${cls}`));
       if(me !== ident || cls !== (friendCls || me.cls)) return;
       const now = nowMs();
-      friends = Object.entries(snap.val() || {}).filter(([n]) => !(cls === me.cls && n === me.name) && (cls !== ADMIN_CLS || ADMIN_VIEWERS.includes(cls + '/' + n))).map(([n, d]) => friendEntry(n, d || {}, now, cls)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      friends = Object.entries(snap.val() || {}).filter(([n]) => (cls === ADMIN_CLS || !(cls === me.cls && n === me.name)) && (cls !== ADMIN_CLS || ADMIN_VIEWERS.includes(cls + '/' + n))).map(([n, d]) => friendEntry(n, d || {}, now, cls)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     }catch(_e){ friends = []; }
     friendsBusy = false;
     render();
