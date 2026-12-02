@@ -2646,7 +2646,7 @@ async function mailProcess(k, approve){
     }
     // 보낸 학생: 배송 중 표시 지움 (+ 못 보낸 경우 코인 돌려주고 알림)
     await runTransaction(ref(db, `pets/${m.fc}/${m.fn}`), cur => {
-      if(!cur) return;
+      if(!cur) return cur;   // 처음엔 서버 값을 아직 몰라 null로 올 수 있다 — undefined로 끝내면 아무것도 안 바뀌므로 null을 돌려 서버 값으로 다시 부르게 한다
       if(cur.outbox && cur.outbox[k]) delete cur.outbox[k];
       if(!toReceiver){
         cur.coins = (cur.coins||0) + (m.a|0);
