@@ -1887,8 +1887,9 @@ export function mountPets(deps, opts){
     const head = `<h4>🎁 친구에게 코인 선물</h4>`;
     if(!giftOpen) return `<div class="pt-sec">${head}<div class="pt-acts"><button type="button" class="pt-act" data-gtoggle="1">🎁 코인 선물하기</button></div>${outboxHtml()}</div>`;
     if(!giftCls) giftCls = ident.cls;
-    const grade = ident.cls.split('-')[0];
-    const tabs = `<div class="pt-tabs pt-cls">${Array.from({ length: 10 }, (_, i) => `${grade}-${i + 1}`).map(c => `<button type="button" class="pt-tab ${giftCls === c ? 'on' : ''}" data-gcls="${c}">${c.split('-')[1]}반${c === ident.cls ? ' (우리 반)' : ''}</button>`).join('')}</div>`;
+    const grade = isAdminView() ? giftCls.split('-')[0] : ident.cls.split('-')[0];   // 관리자 확인 계정은 전체 학년
+    const gradePick = isAdminView() ? `<div class="pt-tabs pt-cls">${['1', '2', '3'].map(g => `<button type="button" class="pt-tab ${grade === g ? 'on' : ''}" data-gcls="${grade === g ? giftCls : g + '-1'}">${g}학년</button>`).join('')}</div>` : '';
+    const tabs = gradePick + `<div class="pt-tabs pt-cls">${Array.from({ length: 10 }, (_, i) => `${grade}-${i + 1}`).map(c => `<button type="button" class="pt-tab ${giftCls === c ? 'on' : ''}" data-gcls="${c}">${c.split('-')[1]}반${c === ident.cls ? ' (우리 반)' : ''}</button>`).join('')}</div>`;
     if(!giftList){ if(!giftBusy) loadGiftList(); return `<div class="pt-sec">${head}${tabs}<p class="pt-note">친구 목록을 불러오는 중…</p></div>`; }
     const left = Math.max(0, R.dayMax - (gd.a | 0)), nLeft = Math.max(0, R.dayCount - (gd.n | 0));
     const amts = [10, 20, 30, 50].filter(v => v >= R.min && v <= R.max);
