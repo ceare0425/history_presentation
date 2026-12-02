@@ -229,14 +229,14 @@
   var gate = document.getElementById('authGate');
   var input = document.getElementById('authInput');
   var err = document.getElementById('authErr');
-  // 모바일 키보드가 마지막 글자를 잠깐 보여 주지 못하게: 입력칸에는 항상 ●만 두고 실제 값은 el._real에 보관
+  // 모바일 키보드가 마지막 글자를 잠깐 보여 주지 못하게: 입력칸에는 항상 •만 두고 실제 값은 el._real에 보관
   function maskPw(el){
     el._real = '';
     el.addEventListener('input', function(){
       var v = el.value, p = 0;
-      while(p < v.length && p < el._real.length && v[p] === '●') p++;
-      el._real = el._real.slice(0, p) + v.slice(p).replace(/●/g, '');
-      el.value = '●'.repeat(el._real.length);
+      while(p < v.length && p < el._real.length && v[p] === '•') p++;
+      el._real = el._real.slice(0, p) + v.slice(p).replace(/•/g, '');
+      el.value = '•'.repeat(el._real.length);
     });
   }
   window.__maskPw = maskPw;
