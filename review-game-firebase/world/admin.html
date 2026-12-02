@@ -468,7 +468,6 @@
         <tbody id="mailRows"><tr><td colspan="5" class="muted">불러오는 중…</td></tr></tbody>
       </table>
     </div>
-    <div class="muted" id="mailDone" style="font-size:.78rem; margin-top:8px;"></div>
   </details>
 
   <details class="card" style="grid-column:1 / -1">
@@ -2560,14 +2559,12 @@ const mailWho = (c, n) => `${escapeHtml(String(c||'').replace('-', '학년 '))}$
 function renderMail(){
   const all = Object.entries(mailObj).filter(([,m]) => m && m.at).sort((a,b)=>a[1].at-b[1].at);
   const pend = all.filter(([,m]) => m.st === 'p');
-  const done = all.filter(([,m]) => m.st !== 'p');
   const sum = document.getElementById('mailSum');
   if(sum) sum.textContent = '⑨ 📮 코인 선물 승인' + (pend.length ? ` (${pend.length})` : '');
   el('mailRows').innerHTML = pend.length ? pend.map(([k,m]) =>
     `<tr><td>${mailWho(m.fc,m.fn)}</td><td>${mailWho(m.tc,m.tn)}</td><td>🪙 ${m.a|0}</td><td>${fmtMailTime(m.at)}</td>`
     + `<td><button type="button" data-mail-ok="${escapeHtml(k)}" ${mailBusy.has(k)?'disabled':''}>승인</button> <button type="button" class="secondary" data-mail-no="${escapeHtml(k)}" ${mailBusy.has(k)?'disabled':''}>거절</button></td></tr>`).join('')
     : '<tr><td colspan="5" class="muted">대기 중인 선물이 없어요.</td></tr>';
-  el('mailDone').innerHTML = done.length ? '최근 처리: ' + done.slice(-8).reverse().map(([,m]) => `${m.st==='ok'?'✅':'↩️'} ${mailWho(m.fc,m.fn)} → ${mailWho(m.tc,m.tn)} 🪙${m.a|0}`).join(' · ') : '';
 }
 async function mailProcess(k, approve){
   if(mailBusy.has(k)) return;
