@@ -2635,9 +2635,9 @@ async function mailProcess(k, approve){
     if(toReceiver){
       await runTransaction(ref(db, `pets/${m.tc}/${m.tn}`), cur => {
         cur = cur || {};
-        cur.coins = (cur.coins||0) + (m.a|0);   // 선물은 '지금까지 모은 코인'(earned)에 더하지 않는다
-        cur.gifts = cur.gifts || {};
-        cur.gifts['g' + now.toString(36) + Math.random().toString(36).slice(2,6)] = { a: m.a|0, f: m.fn, fc: m.fc, at: now };
+        // 코인은 바로 넣지 않고 받는 학생의 📬 우편함에 둔다 — 학생이 직접 '수령'하면 그때 코인이 들어간다(수령 코인은 earned에 더하지 않음)
+        cur.mailbox = cur.mailbox || {};
+        cur.mailbox[k] = { a: m.a|0, f: m.fn, fc: m.fc, at: now };
         return cur;
       });
     }

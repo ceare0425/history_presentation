@@ -1609,6 +1609,7 @@ export function mountPets(deps, opts){
   }
 
   // 📮 이미 처리됐는데 '보내는 중'으로 남은 선물 정리 — 선생님이 승인했으면 표시만 지우고, 거절했으면 코인도 돌려받는다
+  let mailOpen = false;   // 📬 우편함 펼침
   const outboxChecked = new Set();
   async function healOutbox(){
     if(!ident) return;
@@ -1636,6 +1637,27 @@ export function mountPets(deps, opts){
     }
   }
 
+  // 📬 우편함: 선생님이 승인한 코인 선물을 받는 학생이 직접 수령한다 (key가 없으면 전부)
+  async function claimMail(key){
+    let got = 0;
+    const res = await tx((cur) => {
+      got = 0;
+      const box = cur.mailbox || {};
+      const ks = key ? (box[key] ? [key] : []) : Object.keys(box);
+      if(!ks.length) return;
+      ks.forEach(k => { got += (box[k].a | 0); delete box[k]; });
+      cur.mailbox = box;
+      cur.coins = (cur.coins || 0) + got;
+      return cur;
+    });
+    if(res && res.committed && got > 0) toast(`📬 코인 ${got}개를 받았어요!`, '🏪 상점에서 써 보세요');
+  }
+  function mailHtml(){
+    const box = Object.entries(data.mailbox || {}).sort((a, b) => (a[1].at | 0) - (b[1].at | 0));
+    if(!mailOpen) return '';
+    if(!box.length) return `<div class="pt-note">📭 우편함이 비어 있어요</div>`;
+    return `<div class="pt-note" style="text-align:left;line-height:2">${box.map(([k, x]) => `🎁 <b>${escapeHtml((x.fc && x.fc !== ident.cls ? (String(x.fc).split('-')[1] || x.fc) + '반 ' : '') + (x.f || '친구'))}</b>님의 선물 🪙${x.a | 0} <button type="button" class="pt-act gold" data-mailget="${escapeHtml(k)}">받기</button>`).join('<br>')}</div>${box.length > 1 ? `<button type="button" class="pt-act go" data-mailget="all">📬 모두 받기 (🪙${box.reduce((n, [, x]) => n + (x.a | 0), 0)})</button>` : ''}`;
+  }
   function showGifts(){
     const g = data.gifts || {};
     const keys = Object.keys(g).filter(k => !giftShown.has(k)).sort();
@@ -2541,7 +2563,10 @@ export function mountPets(deps, opts){
     } else if(showCare && careTab === 'care'){
       h += `<div class="pt-sec"><h4>🐾 데려가는 펫</h4><div class="pt-note">아직 펫이 없어요. ${showShop ? '아래 상점에서' : '상점에서'} 골라 보세요! 펫이 생기면 수업 게임 전광판과 혼자 연습 화면에 내 캐릭터로 나와요.</div>${showShop ? '' : '<button type="button" class="pt-act gold" data-view="shop">🏪 상점으로 가기</button>'}</div>`;
     }
-    if(view === 'care' && careTab === 'care' && info) h += `<div class="pt-sec"><button type="button" class="pt-act" data-view="shop">🏪 상점에서 새 펫 보기</button></div>`;
+    if(view === 'care' && careTab === 'care'){
+      const mailN = Object.keys(data.mailbox || {}).length;
+      h += `<div class="pt-sec"><div class="pt-acts">${info ? '<button type="button" class="pt-act" data-view="shop">🏪 상점에서 새 펫 보기</button>' : ''}<button type="button" class="pt-act ${mailN ? 'go' : ''}" data-mailtoggle="1">📬 우편함 확인하기${mailN ? `(${mailN})` : ''}</button></div>${mailHtml()}</div>`;
+    }
     if(showCare && careTab === 'care') h += `<div data-giftbox="1">${giftBoxHtml()}</div>`;
     if(view === 'shop' && info) h += `<div class="pt-sec"><div class="pt-note">지금 데려가는 펫: <b>${escapeHtml(PET_INFO[info.id].names[info.s])}</b> · 밥 주기·진화는 🐾 펫 키우기에서 해요 <button type="button" class="pt-act" data-view="care">🐾 펫 키우기로 가기</button></div></div>`;
     if(showShop){
@@ -3066,6 +3091,8 @@ export function mountPets(deps, opts){
       if(b.dataset.freload){ friends = null; render(); return; }
       if(b.dataset.fcls){ friendCls = b.dataset.fcls; friends = null; friendSel = null; msg = ''; render(); return; }
       if(b.dataset.heart){ act('heart', b.dataset.heart); return; }
+      if(b.dataset.mailtoggle){ mailOpen = !mailOpen; render(); return; }
+      if(b.dataset.mailget){ claimMail(b.dataset.mailget === 'all' ? null : b.dataset.mailget); return; }
       if(b.dataset.gtoggle){ giftOpen = true; giftTo = null; giftAmt = PET_RULES.gift.min; giftCls = null; giftList = null; render(); return; }
       if(b.dataset.gcls){ giftCls = b.dataset.gcls; giftList = null; giftTo = null; render(); return; }
       if(b.dataset.gname){ giftTo = giftTo === b.dataset.gname ? null : b.dataset.gname; render(); return; }
@@ -3132,7 +3159,7 @@ export function mountPets(deps, opts){
       lastMood = m;
     }, 1000);
   }
-  function close(){ closeMini(); clearInterval(tickTimer); tickTimer = null; sceneCv = null; friendCv = null; friendSel = null; friends = null; friendCls = null; giftOpen = false; giftTo = null; giftCls = null; giftList = null; shopPrev = null; prevCv = null; if(overlay){ overlay.remove(); overlay = null; } }
+  function close(){ closeMini(); clearInterval(tickTimer); tickTimer = null; sceneCv = null; friendCv = null; friendSel = null; friends = null; friendCls = null; giftOpen = false; mailOpen = false; giftTo = null; giftCls = null; giftList = null; shopPrev = null; prevCv = null; if(overlay){ overlay.remove(); overlay = null; } }
   document.addEventListener('keydown', (e) => { if(e.key !== 'Escape') return; if(miniBox){ closeMini(); return; } if(overlay) close(); });
 
   const api = {
