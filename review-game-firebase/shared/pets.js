@@ -1845,7 +1845,7 @@ export function mountPets(deps, opts){
     const grade = isAdminView() ? friendCls.split('-')[0] : ident.cls.split('-')[0];
     const gradePick = isAdminView() ? `<div class="pt-tabs pt-cls">${['1', '2', '3'].map(g => `<button type="button" class="pt-tab ${grade === g ? 'on' : ''}" data-fcls="${grade === g ? friendCls : g + '-1'}">${g}학년</button>`).join('')}</div>` : '';
     const pick = gradePick + `<div class="pt-tabs pt-cls">${Array.from({ length: 10 }, (_, i) => `${grade}-${i + 1}`).map(c => `<button type="button" class="pt-tab ${friendCls === c ? 'on' : ''}" data-fcls="${c}">${c.split('-')[1]}반${c === ident.cls ? ' (우리 반)' : ''}</button>`).join('')}<button type="button" class="pt-tab ${friendCls === ADMIN_CLS ? 'on' : ''}" data-fcls="${ADMIN_CLS}">👑 관리자</button></div>`;
-    if(!friends){ if(!friendsBusy) loadFriends(); return pick + `<div class="pt-sec"><p class="pt-note">${clsLabel(friendCls)} 친구 방을 불러오는 중…</p></div>`; }
+    if(!friends){ if(!friendsBusy) loadFriends(); return pick + `<div class="pt-sec" style="min-height:300px"><p class="pt-note">${clsLabel(friendCls)} 친구 방을 불러오는 중…</p></div>`; }
     if(friendSel){
       const f = friends.find(x => x.name === friendSel);
       if(f){
@@ -1862,8 +1862,8 @@ export function mountPets(deps, opts){
           </div></div><div class="pt-note">하트는 친구 한 명에게 하루에 한 번 줄 수 있어요. 같은 학년 다른 반 친구에게도 줄 수 있어요.</div></div>`;
       }
     }
-    if(!friends.length) return pick + `<div class="pt-sec"><p class="pt-note">아직 ${clsLabel(friendCls)}에는 펫 기록이 있는 친구가 없어요.</p></div>`;
-    return pick + `<div class="pt-sec"><h4>🏘️ ${clsLabel(friendCls)}${friendCls === ident.cls ? '(우리 반)' : ''} 친구 방 (${friends.length}명)</h4><div class="pt-note">친구를 누르면 그 친구 방에 놀러 가요</div><div class="pt-friends">${friends.map(f =>
+    if(!friends.length) return pick + `<div class="pt-sec" style="min-height:300px"><p class="pt-note">아직 ${clsLabel(friendCls)}에는 펫 기록이 있는 친구가 없어요.</p></div>`;
+    return pick + `<div class="pt-sec" style="min-height:300px"><h4>🏘️ ${clsLabel(friendCls)}${friendCls === ident.cls ? '(우리 반)' : ''} 친구 방 (${friends.length}명)</h4><div class="pt-note">친구를 누르면 그 친구 방에 놀러 가요</div><div class="pt-friends">${friends.map(f =>
       `<button type="button" class="pt-friend" data-friend="${escapeHtml(f.name)}"><b>${escapeHtml(f.name)}</b><span>${f.info ? escapeHtml(PET_INFO[f.info.id].names[f.info.s]) : '펫 없음'} · 🛋️${roomCozy(f.d.room)} · ❤️${f.d.hearts | 0}</span></button>`).join('')}</div>
       <button type="button" class="pt-act" data-freload="1" style="margin-top:8px">↻ 새로 불러오기</button></div>`;
   }
@@ -1891,12 +1891,14 @@ export function mountPets(deps, opts){
     const grade = isAdminView() ? giftCls.split('-')[0] : ident.cls.split('-')[0];   // 관리자 확인 계정은 전체 학년
     const gradePick = isAdminView() ? `<div class="pt-tabs pt-cls">${['1', '2', '3'].map(g => `<button type="button" class="pt-tab ${grade === g ? 'on' : ''}" data-gcls="${grade === g ? giftCls : g + '-1'}">${g}학년</button>`).join('')}</div>` : '';
     const tabs = gradePick + `<div class="pt-tabs pt-cls">${Array.from({ length: 10 }, (_, i) => `${grade}-${i + 1}`).map(c => `<button type="button" class="pt-tab ${giftCls === c ? 'on' : ''}" data-gcls="${c}">${c.split('-')[1]}반${c === ident.cls ? ' (우리 반)' : ''}</button>`).join('')}</div>`;
-    if(!giftList){ if(!giftBusy) loadGiftList(); return `<div class="pt-sec">${head}${tabs}<p class="pt-note">친구 목록을 불러오는 중…</p></div>`; }
+    if(!giftList && !giftBusy) loadGiftList();
     const left = Math.max(0, R.dayMax - (gd.a | 0)), nLeft = Math.max(0, R.dayCount - (gd.n | 0));
     const amts = [10, 20, 30, 50].filter(v => v >= R.min && v <= R.max);
-    const chips = giftList.length
-      ? `<div class="pt-note">받을 친구를 눌러 주세요${giftTo ? ` · 선택: <b>${escapeHtml(giftTo)}</b>` : ''}</div><div class="pt-acts" style="max-height:190px;overflow-y:auto;margin:6px 0">${giftList.map(n => `<button type="button" class="pt-act ${giftTo === n ? 'warn' : ''}" data-gname="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}</div>`
+    // 반을 바꿀 때 화면이 위아래로 출렁이지 않도록, 목록 칸은 불러오는 중·없음·있음 모두 같은 높이로 고정
+    const boxIn = !giftList ? '<div class="pt-note">친구 목록을 불러오는 중…</div>'
+      : giftList.length ? `<div class="pt-acts">${giftList.map(n => `<button type="button" class="pt-act ${giftTo === n ? 'warn' : ''}" data-gname="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}</div>`
       : '<div class="pt-note">이 반에는 아직 펫 기록이 있는 친구가 없어요.</div>';
+    const chips = `<div class="pt-note" style="min-height:1.4em">받을 친구를 눌러 주세요${giftTo ? ` · 선택: <b>${escapeHtml(giftTo)}</b>` : ''}</div><div style="height:190px;overflow-y:auto;margin:6px 0">${boxIn}</div>`;
     return `<div class="pt-sec">${head}${tabs}
       ${chips}
       <div class="pt-note">몇 코인을 선물할까요? (오늘 남은 한도 ${left}코인 · ${nLeft}번)</div>
@@ -2491,7 +2493,6 @@ export function mountPets(deps, opts){
     } else if(showCare && careTab === 'care'){
       h += `<div class="pt-sec"><h4>🐾 데려가는 펫</h4><div class="pt-note">아직 펫이 없어요. ${showShop ? '아래 상점에서' : '상점에서'} 골라 보세요! 펫이 생기면 수업 게임 전광판과 혼자 연습 화면에 내 캐릭터로 나와요.</div>${showShop ? '' : '<button type="button" class="pt-act gold" data-view="shop">🏪 상점으로 가기</button>'}</div>`;
     }
-    if(showCare && careTab === 'care') h += `<div data-giftbox="1">${giftBoxHtml()}</div>`;
     const ownIds = showCare && careTab === 'care' ? PET_ORDER.filter(id => owned[id]) : [];
     if(ownIds.length){
       h += `<div class="pt-sec"><h4>📦 내가 가진 펫 (${ownIds.length})</h4><div class="pt-note">누르면 그 펫을 데려가요</div><div class="pt-owned">${ownIds.map(id => {
@@ -2499,6 +2500,7 @@ export function mountPets(deps, opts){
         return `<button type="button" class="pt-own ${data.active === id ? 'on' : ''}" data-own="${id}"><span data-slot="own-${id}"></span>${escapeHtml(PET_INFO[id].names[c.stage])}${isAway(id, now) ? ' 🗺️' : ''}</button>`;
       }).join('')}</div></div>`;
     }
+    if(showCare && careTab === 'care') h += `<div data-giftbox="1">${giftBoxHtml()}</div>`;
     if(view === 'care' && careTab === 'care' && info) h += `<div class="pt-sec"><button type="button" class="pt-act" data-view="shop">🏪 상점에서 새 펫 보기</button></div>`;
     if(view === 'shop' && info) h += `<div class="pt-sec"><div class="pt-note">지금 데려가는 펫: <b>${escapeHtml(PET_INFO[info.id].names[info.s])}</b> · 밥 주기·진화는 🐾 펫 키우기에서 해요 <button type="button" class="pt-act" data-view="care">🐾 펫 키우기로 가기</button></div></div>`;
     if(showShop){
