@@ -1342,6 +1342,19 @@ function renderRoster(){
   }).join('');
 }
 
+// 주기적으로 다시 그리는 목록(명단 0.5초·연습 현황 5초·코인 학생 표)은 내용이 같으면 DOM을 갈아끼우지 않는다.
+// 모바일에서 누르는 순간 요소가 교체되면 터치가 취소돼 '눌렸다 안 눌렸다' 하는 문제 방지.
+(function(){
+  const d = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  ['roster','soloRecent','coinRows'].forEach(id => {
+    const node = document.getElementById(id);
+    if(!node) return;
+    Object.defineProperty(node, 'innerHTML', {
+      get(){ return d.get.call(this); },
+      set(v){ if(this._lastHtml === v) return; this._lastHtml = v; d.set.call(this, v); }
+    });
+  });
+})();
 el('roster').addEventListener('click', async (e)=>{
   // 💬 이 학생과 쪽지 (게임 중인 학생도 혼자 연습 학생과 같은 대화창을 쓴다)
   const chatBtn = e.target.closest('.row-chat-btn');
