@@ -1611,7 +1611,7 @@ export function mountPets(deps, opts){
   // 📮 이미 처리됐는데 '보내는 중'으로 남은 선물 정리 — 선생님이 승인했으면 표시만 지우고, 거절했으면 코인도 돌려받는다
   const outboxChecked = new Set();
   async function healOutbox(){
-    if(!ident || isAdminView()) return;
+    if(!ident) return;
     const me = ident;
     for(const k of Object.keys(data.outbox || {})){
       if(outboxChecked.has(k)) continue;
