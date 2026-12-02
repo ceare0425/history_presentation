@@ -18,7 +18,8 @@
   h1{ font-size:1.3rem; margin:0 0 4px; }
   .sub{ color:var(--sub); font-size:.85rem; margin-bottom:18px; }
   .grid{ display:grid; grid-template-columns:340px 1fr; gap:18px; align-items:start; }
-  @media (max-width:860px){ .grid{ grid-template-columns:1fr; } }
+  @media (max-width:860px){ .grid{ grid-template-columns:minmax(0,1fr); } }
+  .grid > *{ min-width:0; } /* 넓은 표가 칸을 밀어 모바일 화면이 축소되는 것 방지 */
 
   .card{ background:var(--card); border-radius:14px; padding:18px; box-shadow:0 4px 16px rgba(30,60,114,.08); margin-bottom:16px; }
   .card h2{ font-size:1rem; margin:0 0 12px; color:var(--sky1); }
