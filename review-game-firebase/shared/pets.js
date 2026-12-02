@@ -1983,13 +1983,11 @@ export function mountPets(deps, opts){
     const boxIn = !giftList ? '<div class="pt-note">친구 목록을 불러오는 중…</div>'
       : giftList.length ? `<div class="pt-acts">${giftList.map(n => `<button type="button" class="pt-act ${giftTo === n ? 'warn' : ''}" data-gname="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}</div>`
       : '<div class="pt-note">이 반에는 아직 펫 기록이 있는 친구가 없어요.</div>';
-    const chips = `<div class="pt-note" style="min-height:1.4em">받을 친구를 눌러 주세요${giftTo ? ` · 선택: <b>${escapeHtml(giftTo)}</b>` : ''}</div><div style="height:130px;overflow-y:auto;margin:6px 0">${boxIn}</div>`;
+    const chips = `<div style="height:130px;overflow-y:auto;margin:6px 0">${boxIn}</div>`;
     return `<div class="pt-sec">${head}${kindTabs}${tabs}
       ${chips}
-      <div class="pt-note">${isCoin ? `몇 코인을 선물할까요? (오늘 남은 한도 ${left}코인 · ${nLeft}번)` : `${PET_RULES.items[giftKind].label}을(를) 몇 개 선물할까요? (오늘 남은 한도 ${iLeft}개)`}</div>
       <div class="pt-acts">${amts.map(v => `<button type="button" class="pt-act ${giftAmt === v ? 'warn' : ''}" data-gamt="${v}" ${v > have || (!isCoin && v > iLeft) ? 'disabled' : ''}>${isCoin ? '🪙 ' + v : v + '개'}</button>`).join('')}</div>
       <div class="pt-acts" style="margin-top:6px"><button type="button" class="pt-act warn" data-gsend="1" ${giftTo ? '' : 'disabled'}>📮 보내기</button><button type="button" class="pt-act" data-gcancel="1">닫기</button></div>
-      <div class="pt-note">선물은 우편처럼 <b>1~2일 뒤</b>에 도착해요. 보낼 때 내 코인(또는 용품)이 먼저 빠지고, 못 보내게 되면 돌려받아요. 다른 반 친구에게도 보낼 수 있어요.</div>
       <div class="pt-msg">${escapeHtml(msg)}</div>${outboxHtml()}</div>`;
   }
   function outboxHtml(){
