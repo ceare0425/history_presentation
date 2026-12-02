@@ -2413,6 +2413,21 @@ export function mountPets(deps, opts){
     }
   }
 
+  function guideHtml(){
+    const R = PET_RULES, now = nowMs();
+    let g = `<div class="pt-sec"><h4>📖 돌보는 방법</h4><div class="pt-note">데려간 펫과 함께 문제를 맞히면 경험치와 기분이 올라요 · 배부름·기분은 1시간에 1씩 줄어요 · ${R.poopEveryMs / 3600000}시간마다, 그리고 밥을 먹으면 똥을 싸요 · 똥이 ${R.sickPoop}개 쌓이거나 배부름이 0이 되면 아파요 · 산책은 ${R.walkCooldownMs / 60000}분에 한 번 (가끔 동전을 주워요) · 재우면 ${R.sleepMs / 60000}분 뒤 체력이 가득 차요</div></div>`;
+    g += `<div class="pt-sec"><h4>🐾 펫 도감</h4><div class="pt-note">내가 가진 펫만 나와요 · 다 자란 모습은 펫을 끝까지 키워야 보여요</div><div class="pt-shop">`;
+    const mine = PET_ORDER.filter(id => data.owned && data.owned[id]);
+    if(!mine.length) g += '<div class="pt-note">아직 펫이 없어요. 상점에서 펫을 데려오면 여기에 나와요!</div>';
+    mine.forEach(id => {
+      const inf = PET_INFO[id], ab = petAbility(id, 0);
+      g += `<div class="pt-card ${inf.rare ? 'rare' : ''}"><div class="pt-card-top"><b>${escapeHtml(inf.name)}</b>${inf.rare ? '<span class="pt-rare">희귀</span>' : ''}</div>
+        <div class="pt-evo" data-slot="evo-${id}"></div>
+        <div class="pt-lore">${escapeHtml(inf.lore)}</div>${ab ? `<div class="pt-skill">${ab.icon} <b>${escapeHtml(ab.name)}</b> ${escapeHtml(ab.text)}<small>아이템전 능력 · 진화하면 ${escapeHtml(abilityLadder(id))}</small></div>` : ''}${data.active === id ? '<span class="pt-note">✔ 지금 데려가는 중</span>' : `<button type="button" class="pt-act go" data-own="${id}">🐾 데려가기${isAway(id, now) ? ' 🗺️' : ''}</button>`}</div>`;
+    });
+    return g + '</div></div>';
+  }
+
   function render(){
     if(!overlay) return;
     overlay.querySelector('.pt-coins').textContent = `🪙 ${(data.coins || 0).toLocaleString()}`;
@@ -2428,13 +2443,14 @@ export function mountPets(deps, opts){
     const showCare = view !== 'shop', showShop = view === 'shop' || (view === 'all' && careTab === 'care');
     overlay.querySelector('.pt-head h3').textContent = VIEW_TITLE[view];
     if(showCare){
-      h += `<div class="pt-tabs pt-ctabs">${[['care', '🐾 돌보기'], ['att', '📅 출석'], ['quiz', '📝 퀴즈'], ['explore', '🗺️ 탐험'], ['game', '🎮 놀이'], ['room', '🏠 방 꾸미기'], ['friends', '🏘️ 친구 방']].map(([k, l]) => `<button type="button" class="pt-tab ${careTab === k ? 'on' : ''}" data-ctab="${k}">${l}</button>`).join('')}</div>`;
+      h += `<div class="pt-tabs pt-ctabs">${[['care', '🐾 돌보기'], ['att', '📅 출석'], ['quiz', '📝 퀴즈'], ['explore', '🗺️ 탐험'], ['game', '🎮 놀이'], ['room', '🏠 방 꾸미기'], ['friends', '🏘️ 친구 방'], ['guide', '📖 가이드']].map(([k, l]) => `<button type="button" class="pt-tab ${careTab === k ? 'on' : ''}" data-ctab="${k}">${l}</button>`).join('')}</div>`;
       if(careTab === 'room') h += roomHtml(info, now);
       if(careTab === 'friends') h += friendsHtml(now);
       if(careTab === 'att') h += attHtml(now);
       if(careTab === 'quiz') h += quizHtml(now);
       if(careTab === 'explore') h += exploreHtml(info, now);
       if(careTab === 'game') h += gameHtml(info, now);
+      if(careTab === 'guide') h += guideHtml();
     }
     if(showCare && careTab === 'care' && !attOf(data, now).today){
       h += `<div class="pt-sec pt-attbar"><button type="button" class="pt-act go" data-ctab="att">📅 오늘 출석 도장을 아직 안 찍었어요! <small>🪙${PET_RULES.attend.coin}</small></button></div>`;
@@ -2470,7 +2486,6 @@ export function mountPets(deps, opts){
       h += wishHtml(info, now);
       h += `<div class="pt-sec"><h4>🐾 데려가는 펫</h4><div class="pt-mine"><div class="pt-big" data-slot="big"></div><div class="pt-mine-info">
         <div class="pt-mine-name">${escapeHtml(inf.names[c.stage])}<small>${c.stage + 1}단계 · ${MOOD_LABEL[info.m]}</small></div>
-        ${(() => { const ab = petAbility(info.id, c.stage); return ab ? `<div class="pt-skill">${ab.icon} <b>${escapeHtml(ab.name)}</b> ${escapeHtml(ab.text)}<small>${c.sick ? '🤒 아픈 동안은 능력을 못 써요' : '수업 게임 아이템전에서 발휘돼요'}${c.stage < 2 ? ` · 진화하면 ${escapeHtml(abilityLadder(info.id))}` : ''}</small></div>` : ''; })()}
         ${bar('🍙 배부름', c.food)}${bar('😊 기분', c.fun)}${bar('⚡ 체력', c.energy)}
         <div class="pt-bar"><span style="text-align:left">💩 똥</span><span class="pt-poops">${c.poop ? '💩'.repeat(c.poop) : '깨끗해요 ✨'}</span><span></span></div>
         ${nextNeed ? `<div class="pt-bar"><span style="text-align:left">✨ 경험치</span><i><b class="exp" style="width:${Math.min(100, c.exp / nextNeed * 100)}%"></b></i><span>${Math.min(c.exp, nextNeed)}/${nextNeed}</span></div>` : `<div class="pt-note">✨ 다 자랐어요! (맞힌 문제 ${c.exp}개)</div>`}
@@ -2489,19 +2504,12 @@ export function mountPets(deps, opts){
         </div>
         ${shopHint && !msg ? `<div class="pt-msg">${escapeHtml(shopHint)} <button type="button" class="pt-act gold" data-goshop="normal">🏪 상점으로 가기</button></div>` : `<div class="pt-msg">${escapeHtml(msg || hint)}</div>`}
       </div></div>
-      <div class="pt-note">데려간 펫과 함께 문제를 맞히면 경험치와 기분이 올라요 · 배부름·기분은 1시간에 1씩 줄어요 · ${R.poopEveryMs / 3600000}시간마다, 그리고 밥을 먹으면 똥을 싸요 · 똥이 ${R.sickPoop}개 쌓이거나 배부름이 0이 되면 아파요 · 산책은 ${R.walkCooldownMs / 60000}분에 한 번 (가끔 동전을 주워요) · 재우면 ${R.sleepMs / 60000}분 뒤 체력이 가득 차요</div></div>`;
+      </div>`;
     } else if(showCare && careTab === 'care'){
       h += `<div class="pt-sec"><h4>🐾 데려가는 펫</h4><div class="pt-note">아직 펫이 없어요. ${showShop ? '아래 상점에서' : '상점에서'} 골라 보세요! 펫이 생기면 수업 게임 전광판과 혼자 연습 화면에 내 캐릭터로 나와요.</div>${showShop ? '' : '<button type="button" class="pt-act gold" data-view="shop">🏪 상점으로 가기</button>'}</div>`;
     }
-    const ownIds = showCare && careTab === 'care' ? PET_ORDER.filter(id => owned[id]) : [];
-    if(ownIds.length){
-      h += `<div class="pt-sec"><h4>📦 내가 가진 펫 (${ownIds.length})</h4><div class="pt-note">누르면 그 펫을 데려가요</div><div class="pt-owned">${ownIds.map(id => {
-        const c = careNow(owned[id], now);
-        return `<button type="button" class="pt-own ${data.active === id ? 'on' : ''}" data-own="${id}"><span data-slot="own-${id}"></span>${escapeHtml(PET_INFO[id].names[c.stage])}${isAway(id, now) ? ' 🗺️' : ''}</button>`;
-      }).join('')}</div></div>`;
-    }
-    if(showCare && careTab === 'care') h += `<div data-giftbox="1">${giftBoxHtml()}</div>`;
     if(view === 'care' && careTab === 'care' && info) h += `<div class="pt-sec"><button type="button" class="pt-act" data-view="shop">🏪 상점에서 새 펫 보기</button></div>`;
+    if(showCare && careTab === 'care') h += `<div data-giftbox="1">${giftBoxHtml()}</div>`;
     if(view === 'shop' && info) h += `<div class="pt-sec"><div class="pt-note">지금 데려가는 펫: <b>${escapeHtml(PET_INFO[info.id].names[info.s])}</b> · 밥 주기·진화는 🐾 펫 키우기에서 해요 <button type="button" class="pt-act" data-view="care">🐾 펫 키우기로 가기</button></div></div>`;
     if(showShop){
     const hasPet = Object.keys(owned).length > 0;
@@ -2557,10 +2565,6 @@ export function mountPets(deps, opts){
         }
       }
     }
-    ownIds.forEach(id => {
-      const slot = frag.querySelector(`[data-slot="own-${id}"]`);
-      if(slot) slot.replaceWith(staticCanvas(id, careNow(owned[id], now).stage, 48));
-    });
     PET_ORDER.forEach(id => {
       const slot = frag.querySelector(`[data-slot="evo-${id}"]`);
       if(!slot) return;
