@@ -2505,7 +2505,11 @@ export function mountPets(deps, opts){
     if(!mine.length) g += '<div class="pt-note">아직 펫이 없어요. 상점에서 펫을 데려오면 여기에 나와요!</div>';
     mine.forEach(id => {
       const inf = PET_INFO[id], ab = petAbility(id, 0);
-      g += `<div class="pt-card ${inf.rare ? 'rare' : ''}"><div class="pt-card-top"><b>${escapeHtml(inf.name)}</b>${inf.rare ? '<span class="pt-rare">희귀</span>' : ''}</div>
+      const cs = careNow(data.owned[id], now), mood = isAway(id, now) ? 'explore' : moodOf(cs, now);
+      const num = (v) => Math.round(v);
+      const lowCls = (v) => v < 25 ? ' style="color:#e5484d;font-weight:800"' : '';
+      const stat = `<div class="pt-note" style="margin:2px 0 4px"><b>${MOOD_LABEL[mood]}</b> · <span${lowCls(cs.food)}>🍙 배부름 ${num(cs.food)}</span> · <span${lowCls(cs.fun)}>😊 기분 ${num(cs.fun)}</span> · <span${lowCls(cs.energy)}>⚡ 체력 ${num(cs.energy)}</span> · <span${cs.poop >= 2 ? ' style="color:#e5484d;font-weight:800"' : ''}>💩 똥 ${cs.poop}/${R.sickPoop}</span></div>`;
+      g += `<div class="pt-card ${inf.rare ? 'rare' : ''}"><div class="pt-card-top"><b>${escapeHtml(inf.name)}</b>${inf.rare ? '<span class="pt-rare">희귀</span>' : ''}</div>${stat}
         <div class="pt-evo" data-slot="evo-${id}"></div>
         <div class="pt-lore">${escapeHtml(inf.lore)}</div>${ab ? `<div class="pt-skill">${ab.icon} <b>${escapeHtml(ab.name)}</b> ${escapeHtml(ab.text)}<small>아이템전 능력 · 진화하면 ${escapeHtml(abilityLadder(id))}</small></div>` : ''}${data.active === id ? '<span class="pt-note">✔ 지금 데려가는 중</span>' : `<button type="button" class="pt-act go" data-own="${id}">🐾 데려가기${isAway(id, now) ? ' 🗺️' : ''}</button>`}</div>`;
     });
