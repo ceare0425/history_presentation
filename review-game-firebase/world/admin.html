@@ -2560,7 +2560,7 @@ function renderMail(){
   const all = Object.entries(mailObj).filter(([,m]) => m && m.at).sort((a,b)=>a[1].at-b[1].at);
   const pend = all.filter(([,m]) => m.st === 'p');
   const sum = document.getElementById('mailSum');
-  if(sum) sum.textContent = '⑨ 📮 코인 선물 승인' + (pend.length ? ` (${pend.length}) 🔔` : '');
+  if(sum) sum.textContent = '⑨ 📮 코인 선물 승인' + (pend.length ? ' 🔔' : '');
   el('mailRows').innerHTML = pend.length ? pend.map(([k,m]) =>
     `<tr><td>${mailWho(m.fc,m.fn)}</td><td>${mailWho(m.tc,m.tn)}</td><td>🪙 ${m.a|0}</td><td>${fmtMailTime(m.at)}</td>`
     + `<td><button type="button" data-mail-ok="${escapeHtml(k)}" ${mailBusy.has(k)?'disabled':''}>승인</button> <button type="button" class="secondary" data-mail-no="${escapeHtml(k)}" ${mailBusy.has(k)?'disabled':''}>거절</button></td></tr>`).join('')
