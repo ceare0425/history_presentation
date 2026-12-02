@@ -1893,9 +1893,11 @@ export function mountPets(deps, opts){
     if(!giftList){ if(!giftBusy) loadGiftList(); return `<div class="pt-sec">${head}${tabs}<p class="pt-note">친구 목록을 불러오는 중…</p></div>`; }
     const left = Math.max(0, R.dayMax - (gd.a | 0)), nLeft = Math.max(0, R.dayCount - (gd.n | 0));
     const amts = [10, 20, 30, 50].filter(v => v >= R.min && v <= R.max);
-    const opts = `<option value="">친구를 골라 주세요</option>` + giftList.map(n => `<option value="${escapeHtml(n)}" ${giftTo === n ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('');
+    const chips = giftList.length
+      ? `<div class="pt-note">받을 친구를 눌러 주세요${giftTo ? ` · 선택: <b>${escapeHtml(giftTo)}</b>` : ''}</div><div class="pt-acts" style="max-height:190px;overflow-y:auto;margin:6px 0">${giftList.map(n => `<button type="button" class="pt-act ${giftTo === n ? 'warn' : ''}" data-gname="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}</div>`
+      : '<div class="pt-note">이 반에는 아직 펫 기록이 있는 친구가 없어요.</div>';
     return `<div class="pt-sec">${head}${tabs}
-      <div style="margin:8px 0"><select data-gsel="1" style="width:100%;padding:8px;font-size:1rem">${opts}</select>${giftList.length ? '' : '<div class="pt-note">이 반에는 아직 펫 기록이 있는 친구가 없어요.</div>'}</div>
+      ${chips}
       <div class="pt-note">몇 코인을 선물할까요? (오늘 남은 한도 ${left}코인 · ${nLeft}번)</div>
       <div class="pt-acts">${amts.map(v => `<button type="button" class="pt-act ${giftAmt === v ? 'warn' : ''}" data-gamt="${v}" ${v > (data.coins | 0) ? 'disabled' : ''}>🪙 ${v}</button>`).join('')}</div>
       <div class="pt-acts" style="margin-top:6px"><button type="button" class="pt-act warn" data-gsend="1" ${giftTo ? '' : 'disabled'}>📮 보내기</button><button type="button" class="pt-act" data-gcancel="1">닫기</button></div>
@@ -3026,6 +3028,7 @@ export function mountPets(deps, opts){
       if(b.dataset.heart){ act('heart', b.dataset.heart); return; }
       if(b.dataset.gtoggle){ giftOpen = true; giftTo = null; giftAmt = PET_RULES.gift.min; giftCls = null; giftList = null; render(); return; }
       if(b.dataset.gcls){ giftCls = b.dataset.gcls; giftList = null; giftTo = null; render(); return; }
+      if(b.dataset.gname){ giftTo = giftTo === b.dataset.gname ? null : b.dataset.gname; render(); return; }
       if(b.dataset.gamt){ giftAmt = +b.dataset.gamt; render(); return; }
       if(b.dataset.gcancel){ giftOpen = false; giftTo = null; render(); return; }
       if(b.dataset.gsend){ if(giftTo) act('gift', giftTo); return; }
