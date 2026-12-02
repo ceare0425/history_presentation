@@ -2598,8 +2598,9 @@ async function mailProcess(k, approve){
     // 보낸 학생: 배송 중 표시 지움 (+ 못 보낸 경우 코인 돌려주고 알림)
     await runTransaction(ref(db, `pets/${m.fc}/${m.fn}`), cur => {
       if(!cur) return cur;   // 처음엔 서버 값을 아직 몰라 null로 올 수 있다 — undefined로 끝내면 아무것도 안 바뀌므로 null을 돌려 서버 값으로 다시 부르게 한다
-      if(cur.outbox && cur.outbox[k]) delete cur.outbox[k];
-      if(!toReceiver){
+      const had = !!(cur.outbox && cur.outbox[k]);   // 학생 화면이 먼저 정리·환불했다면 다시 돌려주지 않는다
+      if(had) delete cur.outbox[k];
+      if(!toReceiver && had){
         cur.coins = (cur.coins||0) + (m.a|0);
         if(cur.giftDay && cur.giftDay.k === dayKey(m.at)){ cur.giftDay.a = Math.max(0, (cur.giftDay.a|0) - (m.a|0)); cur.giftDay.n = Math.max(0, (cur.giftDay.n|0) - 1); }
         cur.gifts = cur.gifts || {};

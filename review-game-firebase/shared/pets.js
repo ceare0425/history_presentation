@@ -1608,6 +1608,34 @@ export function mountPets(deps, opts){
     }).join('<br>')}</div>`;
   }
 
+  // 📮 이미 처리됐는데 '보내는 중'으로 남은 선물 정리 — 선생님이 승인했으면 표시만 지우고, 거절했으면 코인도 돌려받는다
+  const outboxChecked = new Set();
+  async function healOutbox(){
+    if(!ident || isAdminView()) return;
+    const me = ident;
+    for(const k of Object.keys(data.outbox || {})){
+      if(outboxChecked.has(k)) continue;
+      outboxChecked.add(k);
+      let st = null;
+      try{ const sn = await get(ref(db, `giftMail/${k}`)); st = sn.exists() ? (sn.val() || {}).st : null; }catch(_e){ outboxChecked.delete(k); continue; }
+      if(me !== ident || (st !== 'ok' && st !== 'no')) continue;
+      const refund = st === 'no';
+      await tx((cur, now) => {
+        const o = cur.outbox && cur.outbox[k];
+        if(!o) return;   // 이미 정리됨(선생님 화면이 먼저 처리)
+        delete cur.outbox[k];
+        if(refund){
+          const a = o.a | 0;
+          cur.coins = (cur.coins || 0) + a;
+          if(cur.giftDay && cur.giftDay.k === dayKey(o.at)){ cur.giftDay.a = Math.max(0, (cur.giftDay.a | 0) - a); cur.giftDay.n = Math.max(0, (cur.giftDay.n | 0) - 1); }
+          cur.gifts = cur.gifts || {};
+          cur.gifts['g' + now.toString(36) + Math.random().toString(36).slice(2, 6)] = { a, bk: 1, r: '선생님이 이번 선물은 보내지 않았어요', at: now };
+        }
+        return cur;
+      });
+    }
+  }
+
   function showGifts(){
     const g = data.gifts || {};
     const keys = Object.keys(g).filter(k => !giftShown.has(k)).sort();
@@ -3124,6 +3152,7 @@ export function mountPets(deps, opts){
         if(first){ first = false; welcomeIfNeeded(); fillAdminRelics(); }
         CUR_COZY = roomCozy(data.room);
         showGifts();
+        healOutbox();
         showHearts();
         checkExploreBack();
         checkWish();
