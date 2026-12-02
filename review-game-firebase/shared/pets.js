@@ -2498,7 +2498,7 @@ export function mountPets(deps, opts){
 
   function guideHtml(){
     const R = PET_RULES, now = nowMs();
-    let g = `<div class="pt-sec"><h4>📖 돌보는 방법</h4><ul class="pt-guide"><li><span class="gi">📚</span><div><b>경험치·기분</b><span>데려간 펫과 함께 문제를 맞히면 <b>경험치와 기분</b>이 올라요</span></div></li><li><span class="gi">🚫</span><div><b>경험치를 못 얻을 때</b><span><b>배부름이 0</b>이거나 <b>아플 때</b>는 문제를 맞혀도 경험치가 오르지 않아요</span></div></li><li><span class="gi">🍙</span><div><b>배부름·기분</b><span>1시간에 <b>1씩</b> 줄어요</span></div></li><li><span class="gi">💩</span><div><b>똥</b><span>${R.poopEveryMs / 3600000}시간마다, 그리고 밥을 먹으면 싸요</span></div></li><li><span class="gi">🤒</span><div><b>아플 때</b><span>똥이 <b>${R.sickPoop}개</b> 쌓이거나 배부름이 <b>0</b>이 되면 아파요 → 💊 약을 먹여 주세요</span></div></li><li><span class="gi">🦮</span><div><b>산책</b><span><b>${R.walkCooldownMs / 60000}분</b>에 한 번 갈 수 있어요 (가끔 동전을 주워요)</span></div></li><li><span class="gi">💤</span><div><b>재우기</b><span>재우면 <b>${R.sleepMs / 60000}분</b> 뒤 체력이 가득 차요</span></div></li></ul></div>`;
+    let g = `<div class="pt-sec"><h4>📖 돌보는 방법</h4><ul class="pt-guide"><li><span class="gi">📚</span><div><b>경험치·기분</b><span>데려간 펫과 함께 문제를 맞히면 <b>경험치와 기분</b>이 올라요</span></div></li><li><span class="gi">🚫</span><div><b>경험치를 못 얻을 때</b><span><b>배부름이 0</b>이거나 <b>아플 때</b>는 문제를 맞혀도 경험치가 오르지 않아요</span></div></li><li><span class="gi">🍙</span><div><b>배부름·기분</b><span>1시간에 <b>1씩</b> 줄어요</span></div></li><li><span class="gi">💩</span><div><b>똥</b><span>${R.poopEveryMs / 3600000}시간마다, 그리고 밥을 먹으면 싸요</span></div></li><li><span class="gi">🤒</span><div><b>아플 때</b><span>똥이 <b>${R.sickPoop}개</b> 쌓이거나 배부름이 <b>0</b>이 되면 아파요 → 💊 약을 먹여 주세요</span></div></li><li><span class="gi">🦮</span><div><b>산책</b><span><b>${R.walkCooldownMs / 60000}분</b>에 한 번 갈 수 있어요 (가끔 동전을 주워요)</span></div></li><li><span class="gi">💤</span><div><b>재우기</b><span>재우면 <b>${R.sleepMs / 60000}분</b> 뒤 체력이 가득 차요</span></div></li><li><span class="gi">🎁</span><div><b>선물하기</b><span>친구에게 <b>코인·밥·간식·약</b>을 보낼 수 있어요. 보내면 내 것이 먼저 빠지고, 선생님이 승인하면 친구의 <b>📬 우편함</b>에 도착해요 (코인은 한 번에 ${R.gift.min}~${R.gift.max}개·하루 ${R.gift.dayCount}번, 용품은 한 번에 ${R.gift.itemMax}개까지·하루 ${R.gift.itemDay}개). 못 보내게 되면 돌려받아요</span></div></li></ul></div>`;
     g += `<div class="pt-sec"><h4>🐾 펫 도감</h4><div class="pt-note">내가 가진 펫만 나와요 · 다 자란 모습은 펫을 끝까지 키워야 보여요</div><div class="pt-shop">`;
     const mine = PET_ORDER.filter(id => data.owned && data.owned[id]);
     if(!mine.length) g += '<div class="pt-note">아직 펫이 없어요. 상점에서 펫을 데려오면 여기에 나와요!</div>';
@@ -3135,7 +3135,12 @@ export function mountPets(deps, opts){
       if(b.dataset.gname){ giftTo = giftTo === b.dataset.gname ? null : b.dataset.gname; render(); return; }
       if(b.dataset.gamt){ giftAmt = +b.dataset.gamt; render(); return; }
       if(b.dataset.gcancel){ giftOpen = false; giftTo = null; render(); return; }
-      if(b.dataset.gsend){ if(giftTo) act('gift', giftTo); return; }
+      if(b.dataset.gsend){
+        if(!giftTo) return;
+        const gc = giftCls || ident.cls, what = giftKind === 'coin' ? `🪙 코인 ${giftAmt}개` : `${PET_RULES.items[giftKind].label} ${giftAmt}개`;
+        if(!confirm(`${gc !== ident.cls ? gc.split('-')[1] + '반 ' : ''}${giftTo}에게 ${what}를 선물할까요?`)) return;
+        act('gift', giftTo); return;
+      }
       if(b.dataset.hlog){ heartLogOpen = !heartLogOpen; render(); return; }
       if(b.dataset.own){ act('own', b.dataset.own); return; }
       if(b.dataset.qskip){ act('quiz', null); return; }
