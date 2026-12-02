@@ -1963,7 +1963,7 @@ export function mountPets(deps, opts){
   }
   function giftBoxHtml(){
     const R = PET_RULES.gift, dk = dayKey(nowMs()), gd = data.giftDay && data.giftDay.k === dk ? data.giftDay : { a: 0, n: 0 };
-    const head = `<h4>🎁 친구에게 선물</h4>`;
+    const head = '';
     // 닫혀 있을 때는 제목 없이 버튼만 — '펫 키우기' 화면에서는 버튼이 📬 우편함 줄(왼쪽)에 있다
     if(!giftOpen){
       const ob = outboxHtml();
@@ -1978,7 +1978,7 @@ export function mountPets(deps, opts){
     const isCoin = giftKind === 'coin', have = isCoin ? (data.coins | 0) : ((data.items || {})[giftKind] | 0);
     const amts = isCoin ? [10, 20, 30, 50].filter(v => v >= R.min && v <= R.max) : Array.from({ length: R.itemMax }, (_, i) => i + 1);
     const kinds = [['coin', '🪙 코인', data.coins | 0]].concat(Object.keys(PET_RULES.items).map(kd => [kd, PET_RULES.items[kd].label, (data.items || {})[kd] | 0]));
-    const kindTabs = `<div class="pt-note">무엇을 선물할까요?</div><div class="pt-acts">${kinds.map(([kd, lb, n]) => `<button type="button" class="pt-act ${giftKind === kd ? 'warn' : ''}" data-gkind="${kd}">${lb}${kd === 'coin' ? '' : ` (${n})`}</button>`).join('')}</div>`;
+    const kindTabs = `<div class="pt-acts">${kinds.map(([kd, lb, n]) => `<button type="button" class="pt-act ${giftKind === kd ? 'warn' : ''}" data-gkind="${kd}">${lb}${kd === 'coin' ? '' : ` (${n})`}</button>`).join('')}</div>`;
     // 반을 바꿀 때 화면이 위아래로 출렁이지 않도록, 목록 칸은 불러오는 중·없음·있음 모두 같은 높이로 고정
     const boxIn = !giftList ? '<div class="pt-note">친구 목록을 불러오는 중…</div>'
       : giftList.length ? `<div class="pt-acts">${giftList.map(n => `<button type="button" class="pt-act ${giftTo === n ? 'warn' : ''}" data-gname="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}</div>`
@@ -2595,7 +2595,7 @@ export function mountPets(deps, opts){
     }
     if(view === 'care' && careTab === 'care'){
       const mailN = Object.keys(data.mailbox || {}).length;
-      h += `<div class="pt-sec"><div class="pt-acts">${giftOpen ? '' : '<button type="button" class="pt-act" data-gtoggle="1">🎁 선물하기</button>'}${info ? '<button type="button" class="pt-act" data-view="shop">🏪 상점에서 새 펫 보기</button>' : ''}<button type="button" class="pt-act ${mailN ? 'go' : ''}" data-mailtoggle="1">📬 우편함 확인하기${mailN ? `(${mailN})` : ''}</button></div>${mailHtml()}</div>`;
+      h += `<div class="pt-sec"><div class="pt-acts">${info ? '<button type="button" class="pt-act" data-view="shop">🏪 상점에서 새 펫 보기</button>' : ''}<button type="button" class="pt-act ${giftOpen ? 'warn' : ''}" data-gtoggle="1">🎁 선물하기</button><button type="button" class="pt-act ${mailN ? 'go' : ''}" data-mailtoggle="1">📬 우편함 확인하기${mailN ? `(${mailN})` : ''}</button></div>${mailHtml()}</div>`;
     }
     if(showCare && careTab === 'care') h += `<div data-giftbox="1">${giftBoxHtml()}</div>`;
     if(view === 'shop' && info) h += `<div class="pt-sec"><div class="pt-note">지금 데려가는 펫: <b>${escapeHtml(PET_INFO[info.id].names[info.s])}</b> · 밥 주기·진화는 🐾 펫 키우기에서 해요 <button type="button" class="pt-act" data-view="care">🐾 펫 키우기로 가기</button></div></div>`;
