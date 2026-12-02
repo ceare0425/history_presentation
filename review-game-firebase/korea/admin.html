@@ -1915,6 +1915,9 @@ function renderSoloStats(){
   const todayStart = new Date(); todayStart.setHours(0,0,0,0);
   const weekAgo = Date.now() - 7*24*3600*1000;
   const todayCount = entries.filter(e=>e.ts >= todayStart.getTime()).length;
+  // 서랍이 닫혀 있어도 오늘 연습한 학생이 있으면 제목 옆에 😎 표시
+  const soloSum = document.querySelector('#soloCard > summary');
+  if(soloSum) soloSum.textContent = '⑥ 혼자 연습 현황' + (todayCount > 0 ? ' 😎' : '');
   const weekCount = entries.filter(e=>e.ts >= weekAgo).length;
   const students = new Set(entries.map(e=>e.name || '(이름 없음)'));
   el('soloSummary').innerHTML = entries.length
