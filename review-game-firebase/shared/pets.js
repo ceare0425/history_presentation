@@ -1978,7 +1978,7 @@ export function mountPets(deps, opts){
     const isCoin = giftKind === 'coin', have = isCoin ? (data.coins | 0) : ((data.items || {})[giftKind] | 0);
     const amts = isCoin ? [10, 20, 30, 50].filter(v => v >= R.min && v <= R.max) : Array.from({ length: R.itemMax }, (_, i) => i + 1);
     const kinds = [['coin', '🪙 코인', data.coins | 0]].concat(Object.keys(PET_RULES.items).map(kd => [kd, PET_RULES.items[kd].label, (data.items || {})[kd] | 0]));
-    const kindTabs = `<div class="pt-acts">${kinds.map(([kd, lb, n]) => `<button type="button" class="pt-act ${giftKind === kd ? 'warn' : ''}" data-gkind="${kd}">${lb}${kd === 'coin' ? '' : ` (${n})`}</button>`).join('')}</div>`;
+    const kindTabs = `<div class="pt-acts" style="margin-bottom:8px">${kinds.map(([kd, lb, n]) => `<button type="button" class="pt-act ${giftKind === kd ? 'warn' : ''}" data-gkind="${kd}">${lb}${kd === 'coin' ? '' : ` (${n})`}</button>`).join('')}</div>`;
     // 반을 바꿀 때 화면이 위아래로 출렁이지 않도록, 목록 칸은 불러오는 중·없음·있음 모두 같은 높이로 고정
     const boxIn = !giftList ? '<div class="pt-note">친구 목록을 불러오는 중…</div>'
       : giftList.length ? `<div class="pt-acts">${giftList.map(n => `<button type="button" class="pt-act ${giftTo === n ? 'warn' : ''}" data-gname="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}</div>`
