@@ -1964,7 +1964,11 @@ export function mountPets(deps, opts){
   function giftBoxHtml(){
     const R = PET_RULES.gift, dk = dayKey(nowMs()), gd = data.giftDay && data.giftDay.k === dk ? data.giftDay : { a: 0, n: 0 };
     const head = `<h4>🎁 친구에게 선물</h4>`;
-    if(!giftOpen) return `<div class="pt-sec">${head}<div class="pt-acts"><button type="button" class="pt-act" data-gtoggle="1">🎁 선물하기</button></div>${outboxHtml()}</div>`;
+    // 닫혀 있을 때는 제목 없이 버튼만 — '펫 키우기' 화면에서는 버튼이 📬 우편함 줄(왼쪽)에 있다
+    if(!giftOpen){
+      const ob = outboxHtml();
+      return view === 'care' ? (ob ? `<div class="pt-sec">${ob}</div>` : '') : `<div class="pt-sec"><div class="pt-acts"><button type="button" class="pt-act" data-gtoggle="1">🎁 선물하기</button></div>${ob}</div>`;
+    }
     if(!giftCls) giftCls = ident.cls;
     const grade = isAdminView() ? giftCls.split('-')[0] : ident.cls.split('-')[0];   // 관리자 확인 계정은 전체 학년
     const gradePick = isAdminView() ? `<div class="pt-tabs pt-cls">${['1', '2', '3'].map(g => `<button type="button" class="pt-tab ${grade === g ? 'on' : ''}" data-gcls="${grade === g ? giftCls : g + '-1'}">${g}학년</button>`).join('')}</div>` : '';
@@ -2591,7 +2595,7 @@ export function mountPets(deps, opts){
     }
     if(view === 'care' && careTab === 'care'){
       const mailN = Object.keys(data.mailbox || {}).length;
-      h += `<div class="pt-sec"><div class="pt-acts">${info ? '<button type="button" class="pt-act" data-view="shop">🏪 상점에서 새 펫 보기</button>' : ''}<button type="button" class="pt-act ${mailN ? 'go' : ''}" data-mailtoggle="1">📬 우편함 확인하기${mailN ? `(${mailN})` : ''}</button></div>${mailHtml()}</div>`;
+      h += `<div class="pt-sec"><div class="pt-acts">${giftOpen ? '' : '<button type="button" class="pt-act" data-gtoggle="1">🎁 선물하기</button>'}${info ? '<button type="button" class="pt-act" data-view="shop">🏪 상점에서 새 펫 보기</button>' : ''}<button type="button" class="pt-act ${mailN ? 'go' : ''}" data-mailtoggle="1">📬 우편함 확인하기${mailN ? `(${mailN})` : ''}</button></div>${mailHtml()}</div>`;
     }
     if(showCare && careTab === 'care') h += `<div data-giftbox="1">${giftBoxHtml()}</div>`;
     if(view === 'shop' && info) h += `<div class="pt-sec"><div class="pt-note">지금 데려가는 펫: <b>${escapeHtml(PET_INFO[info.id].names[info.s])}</b> · 밥 주기·진화는 🐾 펫 키우기에서 해요 <button type="button" class="pt-act" data-view="care">🐾 펫 키우기로 가기</button></div></div>`;
