@@ -2722,7 +2722,7 @@ export function mountPets(deps, opts){
         setMsg('🎁 선물을 보내지 못했어요. 코인은 그대로예요'); return;
       }
       giftTo = null;
-      setMsg(`📮 ${fname}에게 🪙${a}를 보냈어요! 1~2일 뒤에 도착해요`);
+      render();
       return;
     }
     if(kind === 'heart'){
