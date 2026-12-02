@@ -101,6 +101,12 @@
         }
       }
     },
+    "giftMail": {
+      ".read": true,
+      "$id": {
+        ".write": true
+      }
+    },
     "titles": {
       ".read": true,
       "$room": {

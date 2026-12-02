@@ -17,6 +17,9 @@
 //   hearts                      친구에게 받은 하트 합계 · heartDay: {k, by:{이름:true}} 오늘 하트 준 친구
 //   heartNews/<키>: {f, at}     받은 하트 알림 (띄우고 지움)
 //   heartLog/<키>: {f, c, at}   받은 하트 기록 (최근 PET_RULES.heartLogMax개만 남김, 펫 키우기 → 내 방에서 펼쳐 봄)
+//   outbox/<키>: {tn, tc, a, at}  친구에게 보내는 중인 코인 선물 (선생님이 승인하면 지워짐 — 코인은 보낼 때 먼저 빠져 있고, 거절되면 돌려받음)
+//   giftDay: {k, a, n}          오늘 보낸 선물 코인 합계·횟수 (한도 확인용)
+//   (선물 요청 본문은 giftMail/<키>: {fn, fc, tn, tc, a, at, st:'p'|'ok'|'no'} — 관리자 화면 ⑨에서 승인)
 //   items: {rice, snack, med}  가지고 있는 밥·간식·약 개수 (상점 용품)
 //   quizRange: ['<room>|<과목>|<주제>', …]  📝 오늘의 퀴즈 범위 (학생이 고름, 없으면 전체 범위)
 //   owned/<펫id>: {stage, exp, food, fun, energy, t, sleepUntil, at, poop, poopT, sick, walkUntil, walkNext}
@@ -31,6 +34,7 @@ export const PET_RULES = {
   classBonus: [50, 30, 15],// 수업 게임 개인전 1·2·3등 보너스
   teamBonus: 25,         // 수업 게임 팀전 1등 팀 보너스
   pigUnlock: 25000,      // 금돼지 해금: 누적 코인
+  gift: { min: 10, max: 50, dayMax: 100, dayCount: 3 },   // 🎁 친구에게 코인 선물: 한 번에 min~max · 하루 합계 dayMax · 하루 dayCount번 (선생님 승인 후 도착)
   heartLogMax: 20,       // 💌 받은 하트 기록은 최근 이만큼만 남김
   // 상점 용품 (상점에서만 살 수 있고, 펫이 있어야 산다 · 펫 키우기에서는 가진 용품만 쓴다)
   items: {
@@ -1606,7 +1610,18 @@ export function mountPets(deps, opts){
       giftShown.add(k);
       const x = g[k] || {}, a = x.a | 0;
       if(a === 0) return;
-      if(a > 0) toast(`🎁 선생님이 코인 ${a}개를 주셨어요!`, x.r ? `이유: ${x.r}` : '🏪 상점에서 써 보세요');
+      if(x.f && a > 0) toast(`🎁 ${x.f}${x.fc && x.fc !== ident.cls ? '(' + x.fc.split('-')[1] + '반)' : ''}님이 코인 ${a}개를 선물했어요!`, '🏪 상점에서 써 보세요');
+      else if(x.bk && a > 0){   // 📮 반송된 선물 — 귀여운 문구 중 하나를 무작위로
+        const back = [
+          [`📮 택배 기사님이 선물을 들고 돌아왔어요 📦💦`, `🪙 ${a}코인이 반송되어 내 지갑으로 복귀!`],
+          [`📮 코인 ${a}개가 "주소 못 찾겠어요ㅠㅠ" 하고 돌아왔어요`, `🪙 다시 내 지갑으로 쏙!`],
+          [`📮 선물이 친구 집 앞까지 갔다가 그냥 돌아왔어요 🐾`, `🪙 ${a}코인이 "다녀왔습니다~" 하고 지갑에 안착!`],
+          [`📮 우체부 펫이 선물을 못 전하고 돌아왔어요 😢`, `🪙 ${a}코인은 무사히 반환됐어요. 다음에 또 보내 봐요!`]
+        ];
+        const t = back[Math.floor(Math.random() * back.length)];
+        toast(t[0], t[1]);
+      }
+      else if(a > 0) toast(`🎁 선생님이 코인 ${a}개를 주셨어요!`, x.r ? `이유: ${x.r}` : '🏪 상점에서 써 보세요');
       else toast(`🪙 선생님이 코인 ${-a}개를 가져가셨어요`, x.r ? `이유: ${x.r}` : '');
     });
     tx((cur) => {
@@ -1842,14 +1857,32 @@ export function mountPets(deps, opts){
             <div class="pt-bar"><span style="text-align:left">🛋️ 아늑함</span><i><b class="exp" style="width:${Math.min(100, roomCozy(f.d.room) / 18 * 100)}%"></b></i><span>${roomCozy(f.d.room)}</span></div>
             <div class="pt-bar"><span style="text-align:left">❤️ 하트</span><span class="pt-poops">받은 하트 ${f.d.hearts | 0}개</span><span></span></div>
             <div class="pt-acts"><button type="button" class="pt-act ${gave ? '' : 'warn'}" data-heart="${escapeHtml(f.name)}" ${gave ? 'disabled' : ''}>${gave ? '❤️ 오늘 하트를 줬어요' : `❤️ 하트 주기 <small>(친구 펫 기분 +${PET_RULES.heartFun})</small>`}</button></div>
+            ${giftBoxHtml(f)}
             <div class="pt-msg">${escapeHtml(msg)}</div>
-          </div></div><div class="pt-note">하트는 친구 한 명에게 하루에 한 번 줄 수 있어요. 같은 학년 다른 반 친구에게도 줄 수 있어요.</div></div>`;
+          </div></div>${outboxHtml()}<div class="pt-note">하트는 친구 한 명에게 하루에 한 번 줄 수 있어요. 같은 학년 다른 반 친구에게도 줄 수 있어요.</div></div>`;
       }
     }
     if(!friends.length) return pick + `<div class="pt-sec"><p class="pt-note">아직 ${clsLabel(friendCls)}에는 펫 기록이 있는 친구가 없어요.</p></div>`;
-    return pick + `<div class="pt-sec"><h4>🏘️ ${clsLabel(friendCls)}${friendCls === ident.cls ? '(우리 반)' : ''} 친구 방 (${friends.length}명)</h4><div class="pt-note">친구를 누르면 그 친구 방에 놀러 가요</div><div class="pt-friends">${friends.map(f =>
+    return pick + outboxHtml() + `<div class="pt-sec"><h4>🏘️ ${clsLabel(friendCls)}${friendCls === ident.cls ? '(우리 반)' : ''} 친구 방 (${friends.length}명)</h4><div class="pt-note">친구를 누르면 그 친구 방에 놀러 가요</div><div class="pt-friends">${friends.map(f =>
       `<button type="button" class="pt-friend" data-friend="${escapeHtml(f.name)}"><b>${escapeHtml(f.name)}</b><span>${f.info ? escapeHtml(PET_INFO[f.info.id].names[f.info.s]) : '펫 없음'} · 🛋️${roomCozy(f.d.room)} · ❤️${f.d.hearts | 0}</span></button>`).join('')}</div>
       <button type="button" class="pt-act" data-freload="1" style="margin-top:8px">↻ 새로 불러오기</button></div>`;
+  }
+  // 🎁 코인 선물 (선생님이 승인해야 도착 — 보낼 때 코인이 먼저 빠지고, 거절되면 돌아옴)
+  let giftTo = null, giftAmt = PET_RULES.gift.min;
+  function giftBoxHtml(f){
+    const R = PET_RULES.gift, dk = dayKey(nowMs()), gd = data.giftDay && data.giftDay.k === dk ? data.giftDay : { a: 0, n: 0 };
+    if(f.name === ident.name && f.cls === ident.cls) return '';
+    if(giftTo !== f.name) return `<div class="pt-acts"><button type="button" class="pt-act" data-gopen="${escapeHtml(f.name)}">🎁 코인 선물하기</button></div>`;
+    const left = R.dayMax - gd.a, amts = [10, 20, 30, 50].filter(v => v >= R.min && v <= R.max);
+    return `<div class="pt-acts" style="flex-direction:column;align-items:stretch;gap:6px"><div>🎁 몇 코인을 선물할까요? <small>(오늘 남은 한도 ${Math.max(0, left)}코인 · ${Math.max(0, R.dayCount - gd.n)}번)</small></div>
+      <div class="pt-acts">${amts.map(v => `<button type="button" class="pt-act ${giftAmt === v ? 'warn' : ''}" data-gamt="${v}" ${v > (data.coins | 0) ? 'disabled' : ''}>🪙 ${v}</button>`).join('')}</div>
+      <div class="pt-acts"><button type="button" class="pt-act warn" data-gsend="${escapeHtml(f.name)}">📮 보내기</button><button type="button" class="pt-act" data-gcancel="1">취소</button></div>
+      <small>선물은 우편처럼 <b>1~2일 뒤</b>에 도착해요. 보낼 때 내 코인이 먼저 빠지고, 못 보내게 되면 돌려받아요.</small></div>`;
+  }
+  function outboxHtml(){
+    const rows = Object.entries(data.outbox || {}).sort((a, b) => (a[1].at | 0) - (b[1].at | 0));
+    if(!rows.length) return '';
+    return `<div class="pt-sec"><h4>📮 보내는 중인 선물 (${rows.length})</h4><div class="pt-note">${rows.map(([, o]) => `${o.tc && o.tc !== ident.cls ? escapeHtml(o.tc.split('-')[1]) + '반 ' : ''}${escapeHtml(o.tn)}에게 🪙${o.a | 0} — 배송 중 (1~2일 걸려요)`).join('<br>')}</div></div>`;
   }
   // 하트 준 사람 표시 키: 다른 반 동명이인과 겹치지 않게 반까지 넣는다
   const heartKey = () => nameKey(ident.cls + '_' + ident.name);
@@ -2628,6 +2661,33 @@ export function mountPets(deps, opts){
       if(res && res.committed) toast(`🛋️ ${josa(it.name, '을', '를')} 샀어요!`, '🐾 펫 키우기 → 🏠 방 꾸미기에서 끼워 보세요');
       return;
     }
+    if(kind === 'gift'){
+      const R = PET_RULES.gift, fname = id, a = giftAmt | 0, me = ident;
+      const fe = friends && friends.find(x => x.name === fname);
+      const fcls = (fe && fe.cls) || me.cls;
+      if(!(a >= R.min && a <= R.max) || (fname === me.name && fcls === me.cls)) return;
+      const gid = 'm' + nowMs().toString(36) + Math.random().toString(36).slice(2, 6);
+      let why = '';
+      const res = await tx((cur, now) => {
+        why = '';
+        const dk = dayKey(now), gd = (cur.giftDay && cur.giftDay.k === dk) ? cur.giftDay : { k: dk, a: 0, n: 0 };
+        if((cur.coins || 0) < a){ why = '코인이 모자라요'; return; }
+        if((gd.n | 0) >= R.dayCount){ why = `선물은 하루에 ${R.dayCount}번까지 보낼 수 있어요`; return; }
+        if((gd.a | 0) + a > R.dayMax){ why = `하루에 보낼 수 있는 선물은 ${R.dayMax}코인까지예요`; return; }
+        cur.coins -= a; gd.a = (gd.a | 0) + a; gd.n = (gd.n | 0) + 1; cur.giftDay = gd;
+        cur.outbox = cur.outbox || {}; cur.outbox[gid] = { tn: fname, tc: fcls, a, at: now };
+        return cur;
+      });
+      if(!(res && res.committed)){ setMsg('🎁 ' + (why || '지금은 보낼 수 없어요')); return; }
+      const mail = await runTransaction(ref(db, `giftMail/${gid}`), (cur) => cur ? undefined : { fn: me.name, fc: me.cls, tn: fname, tc: fcls, a, at: nowMs(), st: 'p' }).catch(() => null);
+      if(!(mail && mail.committed)){
+        await tx((cur) => { if(!(cur.outbox && cur.outbox[gid])) return; delete cur.outbox[gid]; cur.coins = (cur.coins || 0) + a; if(cur.giftDay){ cur.giftDay.a = Math.max(0, (cur.giftDay.a | 0) - a); cur.giftDay.n = Math.max(0, (cur.giftDay.n | 0) - 1); } return cur; });
+        setMsg('🎁 선물을 보내지 못했어요. 코인은 그대로예요'); return;
+      }
+      giftTo = null;
+      setMsg(`📮 ${fname}에게 🪙${a}를 보냈어요! 1~2일 뒤에 도착해요`);
+      return;
+    }
     if(kind === 'heart'){
       const fname = id, me = ident;
       const fe = friends && friends.find(x => x.name === fname);
@@ -2941,6 +3001,10 @@ export function mountPets(deps, opts){
       if(b.dataset.freload){ friends = null; render(); return; }
       if(b.dataset.fcls){ friendCls = b.dataset.fcls; friends = null; friendSel = null; msg = ''; render(); return; }
       if(b.dataset.heart){ act('heart', b.dataset.heart); return; }
+      if(b.dataset.gopen){ giftTo = b.dataset.gopen; giftAmt = PET_RULES.gift.min; render(); return; }
+      if(b.dataset.gamt){ giftAmt = +b.dataset.gamt; render(); return; }
+      if(b.dataset.gcancel){ giftTo = null; render(); return; }
+      if(b.dataset.gsend){ act('gift', b.dataset.gsend); return; }
       if(b.dataset.hlog){ heartLogOpen = !heartLogOpen; render(); return; }
       if(b.dataset.own){ act('own', b.dataset.own); return; }
       if(b.dataset.qskip){ act('quiz', null); return; }
