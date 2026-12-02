@@ -1918,6 +1918,7 @@ function renderSoloStats(){
   // 서랍이 닫혀 있어도 오늘 연습한 학생이 있으면 제목 옆에 😎 표시
   const soloSum = document.querySelector('#soloCard > summary');
   if(soloSum) soloSum.textContent = '⑥ 혼자 연습 현황' + (todayCount > 0 ? ' 😎' : '');
+  try{ localStorage.setItem('soloTodayMark_korea', todayCount > 0 ? todayStart.toDateString() : ''); }catch(_e){}
   const weekCount = entries.filter(e=>e.ts >= weekAgo).length;
   const students = new Set(entries.map(e=>e.name || '(이름 없음)'));
   el('soloSummary').innerHTML = entries.length
@@ -2381,6 +2382,14 @@ el('soloModalDelAll').onclick = async () => {
     el('soloModalDelAll').disabled = false;
   }
 };
+
+// solo_log 전체를 내려받기 전에도 😎가 바로 보이도록, 지난번에 저장해 둔 '오늘 연습 있음' 표시를 먼저 반영
+try{
+  if(localStorage.getItem('soloTodayMark_korea') === new Date().toDateString()){
+    const s0 = document.querySelector('#soloCard > summary');
+    if(s0 && s0.textContent.indexOf('😎') < 0) s0.textContent += ' 😎';
+  }
+}catch(_e){}
 
 onValue(roomRef(ROOM,'solo_log'), (snap)=>{
   soloLogObj = snap.val() || {};
