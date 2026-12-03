@@ -1608,7 +1608,9 @@ function renderPresenceList(){
   const seen = new Set();
   for(const cls of Object.keys(presenceObj)){
     for(const name of Object.keys(presenceObj[cls])){
-      rows.push({ cls, name, online:true, since: (presenceObj[cls][name]||{}).since });
+      const pv = presenceObj[cls][name] || {};
+      if(pv.beat && Date.now() - pv.beat > 60000) continue;   // 신호가 끊긴 학생 = 연습을 안 하는데 접속만 남은 상태 → 온라인에서 뺀다
+      rows.push({ cls, name, online:true, since: pv.since });
       seen.add(chatThreadKey(cls, name));
     }
   }
@@ -1651,6 +1653,7 @@ onValue(ref(db, 'presence/'+ROOM), (snap)=>{
   presenceObj = snap.val() || {};
   renderPresenceList();
 });
+setInterval(renderPresenceList, 10000); // 신호가 끊긴 학생이 DB 변화 없이도 제때 빠지도록
 // 학생 쪽지 기록은 presence(접속 여부)와 별개로 항상 남아 있으므로 room 전체를 구독해
 // 오프라인 학생의 "확인 못한 쪽지"도 놓치지 않고 목록에 띄운다(텍스트만이라 용량 부담 없음).
 onValue(ref(db, 'messages/'+ROOM), (snap)=>{

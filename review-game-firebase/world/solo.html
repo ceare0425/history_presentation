@@ -1479,6 +1479,12 @@ window.addEventListener('pagehide', ()=>{ if(soloLogRef && !soloLogged){ try{ sy
 // 연습 중(playView)에만 "온라인"으로 표시되고, 연습을 마치거나 창을 닫으면 바로 사라진다.
 let presenceSessionRef = null;
 let presenceConnUnsub = null;
+// 연습을 안 하는데 온라인으로만 남는 일을 막는다: 학생이 실제로 화면을 조작한 지 2분 안일 때만 20초마다 신호(beat)를 보내고,
+// 관리자 화면은 신호가 1분 넘게 끊긴 학생을 온라인에서 뺀다. (화면이 꺼지거나 탭이 멈추거나 타이머가 멈춘 채 접속만 남은 경우 포함)
+let presenceBeatTimer = null;
+let presenceSince = 0;
+let lastInteractionAt = Date.now();
+['pointerdown','keydown','touchstart','wheel'].forEach(ev => window.addEventListener(ev, () => { lastInteractionAt = Date.now(); }, { passive: true, capture: true }));
 let chatSeenKeys = null;
 let chatMsgs = {}; // 대화창에 보여줄 전체 메시지 { key: {from,text,ts,read} }
 let chatUnsub = null;
@@ -1523,9 +1529,16 @@ function startPresenceAndChat(){
   presenceConnUnsub = onValue(ref(db, '.info/connected'), (snap) => {
     if(snap.val() === true){
       onDisconnect(pRef).remove();
-      set(pRef, { since: Date.now() }).catch(()=>{});
+      presenceSince = Date.now();
+      set(pRef, { since: presenceSince, beat: Date.now() }).catch(()=>{});
     }
   });
+  lastInteractionAt = Date.now();
+  presenceBeatTimer = setInterval(() => {
+    if(presenceSessionRef !== pRef || !presenceSince) return;
+    if(Date.now() - lastInteractionAt > 120000) return;   // 조작이 없으면 신호도 멈춘다
+    set(pRef, { since: presenceSince, beat: Date.now() }).catch(()=>{});
+  }, 20000);
 
   const cRef = chatRef(ROOM, cls, name);
   const mySeen = chatSeenKeys = new Set();
@@ -1567,6 +1580,8 @@ function startPresenceAndChat(){
 
 function stopPresenceAndChat(){
   if(presenceConnUnsub){ presenceConnUnsub(); presenceConnUnsub = null; }
+  if(presenceBeatTimer){ clearInterval(presenceBeatTimer); presenceBeatTimer = null; }
+  presenceSince = 0;
   if(presenceSessionRef){ remove(presenceSessionRef).catch(()=>{}); presenceSessionRef = null; }
   if(chatUnsub){ chatUnsub(); chatUnsub = null; }
   if(chatChangeUnsub){ chatChangeUnsub(); chatChangeUnsub = null; }
