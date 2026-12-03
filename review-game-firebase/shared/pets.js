@@ -34,7 +34,7 @@ export const PET_RULES = {
   classBonus: [50, 30, 15],// 수업 게임 개인전 1·2·3등 보너스
   teamBonus: 25,         // 수업 게임 팀전 1등 팀 보너스
   pigUnlock: 25000,      // 금돼지 해금: 누적 코인
-  gift: { min: 10, max: 50, dayMax: 100, dayCount: 3, itemMax: 3, itemDay: 5 },   // 🎁 친구에게 선물: 코인은 한 번에 min~max · 하루 합계 dayMax · 하루 dayCount번 / 밥·간식·약은 한 번에 itemMax개 · 하루 합계 itemDay개 (선생님 승인 후 도착)
+  gift: { min: 100, max: 500, dayMax: 500, dayCount: 3, itemMax: 3, itemDay: 5 },   // 🎁 친구에게 선물: 코인은 한 번에 min~max · 하루 합계 dayMax · 하루 dayCount번 / 밥·간식·약은 한 번에 itemMax개 · 하루 합계 itemDay개 (선생님 승인 후 도착)
   heartLogMax: 20,       // 💌 받은 하트 기록은 최근 이만큼만 남김
   // 상점 용품 (상점에서만 살 수 있고, 펫이 있어야 산다 · 펫 키우기에서는 가진 용품만 쓴다)
   items: {
@@ -1986,7 +1986,7 @@ export function mountPets(deps, opts){
     if(!giftList && !giftBusy) loadGiftList();
     const left = Math.max(0, R.dayMax - (gd.a | 0)), nLeft = Math.max(0, R.dayCount - (gd.n | 0)), iLeft = Math.max(0, R.itemDay - (gd.i | 0));
     const isCoin = giftKind === 'coin', have = isCoin ? (data.coins | 0) : ((data.items || {})[giftKind] | 0);
-    const amts = isCoin ? [10, 20, 30, 50].filter(v => v >= R.min && v <= R.max) : Array.from({ length: R.itemMax }, (_, i) => i + 1);
+    const amts = isCoin ? [100, 200, 300, 400, 500].filter(v => v >= R.min && v <= R.max) : Array.from({ length: R.itemMax }, (_, i) => i + 1);
     const kinds = [['coin', '🪙 코인', data.coins | 0]].concat(Object.keys(PET_RULES.items).map(kd => [kd, PET_RULES.items[kd].label, (data.items || {})[kd] | 0]));
     const kindTabs = `<div class="pt-acts" style="margin-bottom:8px">${kinds.map(([kd, lb, n]) => `<button type="button" class="pt-act ${giftKind === kd ? 'warn' : ''}" data-gkind="${kd}">${lb}${kd === 'coin' ? '' : ` (${n})`}</button>`).join('')}</div>`;
     // 반을 바꿀 때 화면이 위아래로 출렁이지 않도록, 목록 칸은 불러오는 중·없음·있음 모두 같은 높이로 고정
@@ -2798,7 +2798,7 @@ export function mountPets(deps, opts){
       const R = PET_RULES.gift, fname = id, a = giftAmt | 0, me = ident, kd = giftKind;
       const fcls = giftCls || me.cls, isCoin = kd === 'coin';
       if(!isCoin && !PET_RULES.items[kd]) return;
-      if(!(isCoin ? (a >= R.min && a <= R.max) : (a >= 1 && a <= R.itemMax)) || (fname === me.name && fcls === me.cls)) return;
+      if(!(isCoin ? (a >= R.min && a <= R.max && a % 100 === 0) : (a >= 1 && a <= R.itemMax)) || (fname === me.name && fcls === me.cls)) return;
       const gid = 'm' + nowMs().toString(36) + Math.random().toString(36).slice(2, 6);
       let why = '';
       const res = await tx((cur, now) => {
