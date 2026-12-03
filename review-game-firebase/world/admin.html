@@ -354,36 +354,10 @@
       </div>
       <div class="msg" id="startMsg"></div>
     </div>
-
-    <div class="card">
-      <h2>② 문제 추가</h2>
-      <label>엑셀(xlsx) 파일로 문제 추가<span class="hidden"> (양식 다운로드 후 표에 입력해서 작성하는 게 가장 편합니다)</span></label>
-      <div class="sub hidden" style="margin-top:-6px;">'단원' 칸(예: 1단원, 2단원)을 채우면 출제 범위가 단원별로 묶이고, 단원마다 주제 01부터 다시 번호를 매겨도 됩니다(단, 주제 이름은 단원끼리 겹치지 않게). '페이지' 칸은 선택 입력이며, 이미 등록된 문제와 주제·문제가 같으면 새로 추가하지 않고, 정답이 다르면 정답을 고치고 페이지 값이 있으면 페이지를 채워 넣습니다. 기존 문제에 페이지를 소급해서 넣고 싶으면 <b>현재 문제 내보내기</b>로 지금 등록된 문제를 받아 페이지 칸만 채운 뒤 그대로 다시 업로드하세요.</div>
-      <input type="file" id="xlsxFileInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
-      <div class="btnrow">
-        <button class="secondary" id="xlsxTemplateBtn" type="button">엑셀 양식 다운로드</button>
-        <button class="secondary" id="xlsxExportBtn" type="button">현재 문제 내보내기</button>
-      </div>
-      <div class="msg" id="bulkMsg"></div>
-    </div>
-
-    <details class="card" id="manageCard">
-      <summary class="card-h2">③ 문제 목록 관리 / 삭제</summary>
-      <label>주제 필터</label>
-      <select id="manageUnitFilter">
-        <option value="">전체 (0개)</option>
-      </select>
-      <div class="btnrow">
-        <button class="bad" id="deleteUnitBtn" type="button">선택한 주제 문제 전체 삭제</button>
-        <button class="bad" id="deleteAllBtn" type="button">전체 문항 삭제</button>
-      </div>
-      <div class="qlist" id="questionList"><div class="qrow muted">불러오는 중...</div></div>
-      <div class="msg" id="manageMsg"></div>
-    </details>
   </div>
 
   <div class="card">
-    <h2>④ 실시간 현황</h2>
+    <h2>② 실시간 현황</h2>
     <div class="status-line">
       <span class="pill idle" id="statusPill">대기중</span>
       <span class="timer-big" id="timerBig">--:--</span>
@@ -401,13 +375,13 @@
   </div>
 
   <div class="card" style="grid-column:1 / -1">
-    <div class="notify-head"><h2>⑤ 온라인 연습 학생 · 실시간 쪽지</h2><button type="button" id="notifyBtn" class="secondary">🔕 쪽지 알림 꺼짐</button></div>
+    <div class="notify-head"><h2>③ 온라인 연습 학생 · 실시간 쪽지</h2><button type="button" id="notifyBtn" class="secondary">🔕 쪽지 알림 꺼짐</button></div>
     <div class="sub hidden" style="margin-top:-6px;">지금 <code>solo.html</code>(혼자 연습하기)에서 연습 중인 학생이 실시간으로 표시됩니다. <b>쪽지</b>를 누르면 그 학생에게 바로 메시지를 보낼 수 있고 학생 화면 상단에 배너로 뜨며, 학생이 답장하면 여기서 이어서 대화할 수 있습니다. 학생이 연습을 끝내고 오프라인이 되어도 아직 확인 못한 쪽지가 있으면 목록에 계속 남아 있어 나중에 열어볼 수 있습니다. <b>🔔 쪽지 알림</b>을 켜 두면 학생 쪽지가 올 때 소리·윈도우 알림·탭 제목으로 알려 줍니다(이 관리자 화면이 열려 있는 동안만).</div>
     <div id="presenceList"><div class="muted">지금 온라인인 학생이 없습니다.</div></div>
   </div>
 
   <details class="card" style="grid-column:1 / -1" id="soloCard">
-    <summary class="card-h2">⑥ 혼자 연습 현황</summary>
+    <summary class="card-h2">④ 혼자 연습 현황</summary>
     <div class="sub hidden" style="margin-top:-6px;">학생이 <code>solo.html</code>(혼자 연습하기)에서 이름을 넣고 한 문제라도 풀면 여기 쌓입니다. 중간에 그만둔 세션도 기록됩니다. 수업 게임 점수와는 별개입니다. <b>이름을 클릭</b>하면 그 학생의 모든 연습이 누적된 현황이 뜹니다.</div>
     <div class="status-line">
       <span class="muted" id="soloSummary">불러오는 중...</span>
@@ -425,7 +399,7 @@
   </details>
 
   <details class="card" style="grid-column:1 / -1" id="coinCard">
-    <summary class="card-h2">⑦ 🪙 코인 주기</summary>
+    <summary class="card-h2">⑤ 🪙 코인 주기</summary>
     <div class="sub" style="margin-top:-6px;">학생을 골라 코인을 주거나 뺄 수 있어요. 코인은 <b>한국사·세계사 공용</b>이라 어느 관리자 화면에서 줘도 같아요. 학생 화면에는 <b>🎁 선생님이 코인을 주셨어요!</b> 알림이 이유와 함께 떠요(지금 접속 중이면 바로, 아니면 다음 접속 때). 명단에 있는 학생과 펫 기록이 있는 학생이 함께 보여요.</div>
     <div class="row" style="align-items:flex-start; margin-top:10px; gap:16px; flex-wrap:wrap;">
       <div style="flex:0 0 150px;">
@@ -458,7 +432,7 @@
   </details>
 
   <details class="card" style="grid-column:1 / -1" id="mailCard">
-    <summary class="card-h2" id="mailSum">⑨ 📮 선물 승인</summary>
+    <summary class="card-h2" id="mailSum">⑥ 📮 선물 승인</summary>
     <div class="sub">학생이 친구에게 보낸 선물(코인·밥·간식·약)이 여기 쌓여요. 학생 화면에는 '배송 중(1~2일)'으로 보이고, <b>승인하면 받는 학생의 📬 우편함에 도착합니다.</b> 코인·용품은 보낼 때 이미 보낸 학생에게서 빠져 있고, <b>거절하면 보낸 학생에게 돌아가요.</b> 선물로 받은 코인은 '지금까지 모은 코인'(금돼지 해금)에는 더해지지 않아요.</div>
     <div class="btnrow"><button type="button" id="mailAllBtn">✅ 대기 중인 선물 모두 승인</button></div>
     <div class="msg" id="mailMsg"></div>
@@ -470,8 +444,34 @@
     </div>
   </details>
 
+  <div class="card" style="grid-column:1 / -1">
+    <h2>⑦ 문제 추가</h2>
+    <label>엑셀(xlsx) 파일로 문제 추가<span class="hidden"> (양식 다운로드 후 표에 입력해서 작성하는 게 가장 편합니다)</span></label>
+    <div class="sub hidden" style="margin-top:-6px;">'단원' 칸(예: 1단원, 2단원)을 채우면 출제 범위가 단원별로 묶이고, 단원마다 주제 01부터 다시 번호를 매겨도 됩니다(단, 주제 이름은 단원끼리 겹치지 않게). '페이지' 칸은 선택 입력이며, 이미 등록된 문제와 주제·문제가 같으면 새로 추가하지 않고, 정답이 다르면 정답을 고치고 페이지 값이 있으면 페이지를 채워 넣습니다. 기존 문제에 페이지를 소급해서 넣고 싶으면 <b>현재 문제 내보내기</b>로 지금 등록된 문제를 받아 페이지 칸만 채운 뒤 그대로 다시 업로드하세요.</div>
+    <input type="file" id="xlsxFileInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+    <div class="btnrow">
+      <button class="secondary" id="xlsxTemplateBtn" type="button">엑셀 양식 다운로드</button>
+      <button class="secondary" id="xlsxExportBtn" type="button">현재 문제 내보내기</button>
+    </div>
+    <div class="msg" id="bulkMsg"></div>
+  </div>
+
+  <details class="card" style="grid-column:1 / -1" id="manageCard">
+    <summary class="card-h2">⑧ 문제 목록 관리 / 삭제</summary>
+    <label>주제 필터</label>
+    <select id="manageUnitFilter">
+      <option value="">전체 (0개)</option>
+    </select>
+    <div class="btnrow">
+      <button class="bad" id="deleteUnitBtn" type="button">선택한 주제 문제 전체 삭제</button>
+      <button class="bad" id="deleteAllBtn" type="button">전체 문항 삭제</button>
+    </div>
+    <div class="qlist" id="questionList"><div class="qrow muted">불러오는 중...</div></div>
+    <div class="msg" id="manageMsg"></div>
+  </details>
+
   <details class="card" style="grid-column:1 / -1">
-    <summary class="card-h2">⑧ 학생 명단 관리</summary>
+    <summary class="card-h2">⑨ 학생 명단 관리</summary>
     <div class="sub" style="margin-top:-6px;">반별 학생 명단을 등록해두면 <code>solo.html</code>(혼자 연습하기) 시작 시 명단에 있는 이름만 입력할 수 있어 오타·장난 이름을 막을 수 있습니다. 학년마다 같은 반 번호(1~10)가 있을 수 있어 <b>학년+반</b>을 함께 골라 등록합니다(예: 1학년 3반과 2학년 3반은 다른 명단). <b>명단을 한 명도 등록하지 않은 학년·반은 제한 없이</b> 누구나 이름을 입력해 연습할 수 있습니다.</div>
     <div class="row" style="align-items:flex-start; margin-top:10px;">
       <div style="flex:0 0 150px;">
@@ -839,7 +839,7 @@ function updatePoolCountInfo(){
 
 function renderUnits(){
   const box = el('unitList');
-  if(allUnits.length===0){ box.innerHTML = '<div class="muted">아직 문제가 없습니다. 아래 ②에서 추가해주세요.</div>'; updatePoolCountInfo(); return; }
+  if(allUnits.length===0){ box.innerHTML = '<div class="muted">아직 문제가 없습니다. ⑦ 문제 추가에서 추가해주세요.</div>'; updatePoolCountInfo(); return; }
   renderUnitGroups(box, allUnits, selectedUnits, ROOM, updatePoolCountInfo);
   updatePoolCountInfo();
 }
@@ -999,7 +999,7 @@ const XLSX_GUIDE_ROWS = [
   ['   → 기존 문제에 페이지를 나중에 채우고 싶으면, 관리자 화면의 "현재 문제 내보내기"로 받은 파일에 페이지만 채운 뒤 그대로 다시 업로드하세요.'],
   ['7. 첫 줄(머리글)은 그대로 두고, 예시 행은 지운 뒤 문제를 입력하세요.'],
   [''],
-  ['작성이 끝나면 관리자 화면 ② 문제 추가에서 이 파일을 업로드하면 문제가 바로 반영됩니다.'],
+  ['작성이 끝나면 관리자 화면 ⑦ 문제 추가에서 이 파일을 업로드하면 문제가 바로 반영됩니다.'],
 ];
 
 el('xlsxTemplateBtn').onclick = () => {
@@ -1891,7 +1891,7 @@ function renderSoloStats(){
   const todayCount = entries.filter(e=>e.ts >= todayStart.getTime()).length;
   // 서랍이 닫혀 있어도 오늘 연습한 학생이 있으면 제목 옆에 😎 표시
   const soloSum = document.querySelector('#soloCard > summary');
-  if(soloSum) soloSum.textContent = '⑥ 혼자 연습 현황' + (todayCount > 0 ? ' 😎' : '');
+  if(soloSum) soloSum.textContent = '④ 혼자 연습 현황' + (todayCount > 0 ? ' 😎' : '');
   try{ localStorage.setItem('soloTodayMark_world', todayCount > 0 ? todayStart.toDateString() : ''); }catch(_e){}
   const weekCount = entries.filter(e=>e.ts >= weekAgo).length;
   const students = new Set(entries.map(e=>e.name || '(이름 없음)'));
@@ -2431,7 +2431,7 @@ function renderCoinRows(){
   [...coinState.checked].forEach(n => { if(!names.includes(n)) coinState.checked.delete(n); });
   el('coinCount').textContent = names.length ? `학생 ${names.length}명 · 선택 ${coinState.checked.size}명` : '';
   el('coinAll').checked = names.length > 0 && coinState.checked.size === names.length;
-  if(!names.length){ el('coinRows').innerHTML = '<tr><td colspan="5" class="muted">이 학년·반은 명단도 펫 기록도 없어요. 학생이 한 번 접속하거나 ⑦에서 명단을 등록하면 나타나요.</td></tr>'; return; }
+  if(!names.length){ el('coinRows').innerHTML = '<tr><td colspan="5" class="muted">이 학년·반은 명단도 펫 기록도 없어요. 학생이 한 번 접속하거나 ⑤에서 명단을 등록하면 나타나요.</td></tr>'; return; }
   el('coinRows').innerHTML = names.map(n => {
     const p = coinState.pets[n] || {};
     const pet = p.active && PET_INFO[p.active] ? PET_INFO[p.active].names[((p.owned||{})[p.active]||{}).stage|0] : '—';
@@ -2565,7 +2565,7 @@ function renderMail(){
   const all = Object.entries(mailObj).filter(([,m]) => m && m.at).sort((a,b)=>a[1].at-b[1].at);
   const pend = all.filter(([,m]) => m.st === 'p');
   const sum = document.getElementById('mailSum');
-  if(sum) sum.textContent = '⑨ 📮 선물 승인' + (pend.length ? ' 🔔' : '');
+  if(sum) sum.textContent = '⑥ 📮 선물 승인' + (pend.length ? ' 🔔' : '');
   el('mailRows').innerHTML = pend.length ? pend.map(([k,m]) =>
     `<tr><td>${mailWho(m.fc,m.fn)}</td><td>${mailWho(m.tc,m.tn)}</td><td>${giftLabel(m)}</td><td>${fmtMailTime(m.at)}</td>`
     + `<td><button type="button" data-mail-ok="${escapeHtml(k)}" ${mailBusy.has(k)?'disabled':''}>승인</button> <button type="button" class="secondary" data-mail-no="${escapeHtml(k)}" ${mailBusy.has(k)?'disabled':''}>거절</button></td></tr>`).join('')
