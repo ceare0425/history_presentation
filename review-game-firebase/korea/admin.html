@@ -544,7 +544,7 @@
       <div class="pool-count" style="display:flex; align-items:center; gap:8px;"><b>세션 기록</b> (최근순)<button type="button" class="bad" id="soloModalDelAll" style="margin-left:auto; padding:3px 9px; font-size:.75rem;">이 학생 기록 전체 삭제</button></div>
       <div style="overflow-x:auto;">
         <table>
-          <thead><tr><th>시작</th><th>종료</th><th>주제(범위)</th><th>제한</th><th>층수·결과</th><th>정답/오답</th><th>힌트</th><th></th></tr></thead>
+          <thead><tr><th>시작</th><th>종료</th><th>주제(범위)</th><th>제한</th><th>층수·결과</th><th>O/X</th><th>힌트</th><th></th></tr></thead>
           <tbody id="soloModalRows"></tbody>
         </table>
       </div>
@@ -1998,7 +1998,7 @@ function renderSoloStats(){
       </tr>`;
     }).join('');
     return `${groupRow}<div style="overflow-x:auto; margin:2px 0 12px;"><table class="solo-tbl">
-        <thead><tr><th style="width:22px;"></th><th>최근 시작</th><th>종료</th><th>이름</th><th>연습</th><th class="solo-range">최근 주제</th><th>제한</th><th>층수·결과</th><th>정답/오답</th><th>힌트</th></tr></thead>
+        <thead><tr><th style="width:22px;"></th><th>최근 시작</th><th>종료</th><th>이름</th><th>연습</th><th class="solo-range">최근 주제</th><th>제한</th><th>층수·결과</th><th>O/X</th><th>힌트</th></tr></thead>
         <tbody>${stuRows}</tbody>
       </table></div>`;
   }).join('') : '<div class="muted">아직 기록이 없습니다.</div>';
@@ -2037,7 +2037,7 @@ function renderSoloModal(){
 
   el('soloModalStats').innerHTML = [
     ['연습 횟수', list.length + '회'],
-    ['누적 정답/오답', `${tc}/${tw}` + (acc===null ? '' : ` (${acc}%)`)],
+    ['누적 O/X', `${tc}/${tw}` + (acc===null ? '' : ` (${acc}%)`)],
     ['푼 문제 수', tot + '문제'],
     ['누적 힌트', th + '회'],
     ['최고 층수', bestFloor + '층'],

@@ -1211,7 +1211,7 @@ async function submitAnswerCore(){
     myUndoFloorDelta = undoFloorDelta;
     const petSt = petAbIs('streak');
     if(myShield){ myShield = false; showItemAlert('🛡️ 콤보 방패로 연속을 지켰어요!'); }
-    else if(!vested && petSt && (p.streak || 0) >= 2 && petStreakUsed < petSt.v){   // 🐾 펫 '연속 지키기' (2연속 이상일 때만 써서 아깝지 않게)
+    else if(!vested && petSt && (p.streak || 0) >= 1 && petStreakUsed < petSt.v){   // 🐾 펫 '연속 지키기' (1연속 이상이면 사용 — 연속이 0이면 지킬 게 없으니 아끼기)
       petStreakUsed++;
       showItemAlert(`🐾 ${petSt.petName} 덕분에 ${p.streak}연속을 지켰어요! (남은 ${petSt.v - petStreakUsed}번)`);
     }

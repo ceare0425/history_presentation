@@ -417,6 +417,9 @@ export const PET_SKILL = {
 // 수호 펫은 방해가 잦은 난타전에 맞춰 모드별로 횟수가 다르다 — [1·2·3단계]. 희귀(현무·케르베로스)가 일반(해치·거북·불가사리)보다 세다
 export const RARE_GUARD = { spicy: [3, 4, 5], nanta: [8, 10, 12] };
 export const NORMAL_GUARD = { spicy: [1, 2, 3], nanta: [4, 6, 8] };
+// 연속 지키기도 모드별로 다르다 (연속이 더 중요한 매운맛은 적게, 난타전은 조금 더) — 희귀(미노타우로스)가 일반(삽살개·코끼리·맘모스)보다 세다
+export const RARE_STREAK = { spicy: [3, 4, 5], nanta: [4, 5, 7] };
+export const NORMAL_STREAK = { spicy: [1, 2, 3], nanta: [2, 3, 4] };
 export function petAbility(id, stage, mode){
   const key = PET_SKILL[id], a = PET_ABILITY[key];
   if(!a) return null;
@@ -425,6 +428,12 @@ export function petAbility(id, stage, mode){
     const s = Math.min(2, Math.max(0, stage | 0)), sp = G.spicy[s], na = G.nanta[s];
     const v = mode === 'nanta' ? na : sp;   // 모드를 모르는 화면(상점·펫 카드)은 매운맛 수치를 v로, 설명엔 둘 다 보여 준다
     return { key, icon: a.icon, name: a.name, v, text: mode ? a.text(v) : `방해 공격을 한 판에 매운맛 ${sp}번 · 난타전 ${na}번까지 막아 줘요 (내 공격이 반사돼 돌아온 건 못 막아요)` };
+  }
+  if(key === 'streak'){
+    const G = PET_INFO[id] && PET_INFO[id].rare ? RARE_STREAK : NORMAL_STREAK;
+    const s = Math.min(2, Math.max(0, stage | 0)), sp = G.spicy[s], na = G.nanta[s];
+    const v = mode === 'nanta' ? na : sp;
+    return { key, icon: a.icon, name: a.name, v, text: mode ? a.text(v) : `틀려도 연속 정답이 안 끊기게 한 판에 매운맛 ${sp}번 · 난타전 ${na}번 지켜 줘요` };
   }
   const tier = Math.min(3, (stage | 0) + (PET_INFO[id] && PET_INFO[id].rare ? 1 : 0));
   return { key, icon: a.icon, name: a.name, v: a.vals[tier], text: a.text(a.vals[tier]) };
@@ -501,7 +510,7 @@ function abilityLadder(id){
   const r = PET_INFO[id] && PET_INFO[id].rare ? 1 : 0;
   const k = PET_SKILL[id];
   const unit = { guard: '번', gift: '개마다', extend: '%', streak: '번', lucky: '%', shorten: '%', quick: '초' }[k];
-  if(k === 'guard'){ const G = r ? RARE_GUARD : NORMAL_GUARD; return `매운맛 ${G.spicy.join(' → ')}${unit} · 난타전 ${G.nanta.join(' → ')}${unit}`; }
+  if(k === 'guard' || k === 'streak'){ const G = k === 'guard' ? (r ? RARE_GUARD : NORMAL_GUARD) : (r ? RARE_STREAK : NORMAL_STREAK); return `매운맛 ${G.spicy.join(' → ')}${unit} · 난타전 ${G.nanta.join(' → ')}${unit}`; }
   return [0, 1, 2].map(s => (k === 'quick' ? 5 + a.vals[s + r] : a.vals[s + r]) + unit).join(' → ');
 }
 export const PET_ORDER = DATA.pets.map(p => p.id);

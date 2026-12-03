@@ -1543,7 +1543,10 @@ function startPresenceAndChat(){
       if(!msg) return;
       chatMsgs[msgSnap.key] = msg;
       if(msg.from === 'admin'){
-        if(chatPanelOpen){
+        if(ended){
+          // 연습이 끝난 뒤(종료·범위 고르는 화면)에 온 쪽지는 팝업으로 바로 보여 준다.
+          showMissedMsgPopup(msg.text, [msgSnap.key]);
+        } else if(chatPanelOpen){
           // 대화창을 보고 있는 중에 온 쪽지는 관리자 쪽과 마찬가지로 바로 읽음 처리한다.
           update(ref(db, `messages/${ROOM}/${cls}/${name}/${msgSnap.key}`), { read: true }).catch(()=>{});
         } else {
@@ -1686,8 +1689,14 @@ function showEndedView(){
   // 있었는지부터 챙겨둔다 — 있었으면 종료 화면 위에 팝업으로 띄워준다.
   const missedKeys = pendingAdminMsgKeys.slice();
   const missedText = lastAdminMsgText;
-  stopPresenceAndChat();
   ended = true;
+  // 연습이 끝나도(제한 시간 종료·직접 종료) 다음 연습을 고르는 동안은 계속 '연습 중 온라인'으로 둔다.
+  // 창을 완전히 벗어날 때(pagehide)나 1분 무응답으로 끝났을 때, 다시 배우기로 넘어갈 때만 온라인 표시를 지운다.
+  if(idleEnded || relearnEnded) stopPresenceAndChat();
+  else{
+    chatPanelOpen = false; el('chatPanel').classList.add('hidden');
+    pendingAdminMsgKeys = []; unreadIncomingCount = 0; updateMsgBadge();
+  }
   paused = false;
   el('clearPrompt').classList.add('hidden');
   { const api = raidApi(); if(api){ try{ raidLast = api.state() || raidLast; }catch(_e){} } }
