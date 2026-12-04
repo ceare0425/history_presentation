@@ -366,6 +366,10 @@
     .utable .bar{ min-width:34px; }
     .utable button.mini{ padding:5px 8px; }
   }
+  /* 🐾 상점 · 펫 키우기 따로 (shared/pets.js가 버튼 글자와 창을 채운다) */
+  .pet-choice-wait{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+  .pet-choice-wait button.pt-open-btn{ margin:0; width:100%; padding:12px 6px; font-size:1rem; border-radius:12px; }
+  .pet-choice-wait button.pet-shop-btn{ background:#fff4d6; color:#7a5200; border-color:#f0d68a; }
 </style>
 </head>
 <body>
@@ -450,7 +454,10 @@
       <div class="setup-msg" id="setupMsg"></div>
       <button id="startBtn">▶ 연습 시작</button>
       <button type="button" id="titlesBtnSetup">🏅 칭호 도감</button>
-      <button type="button" id="petsBtnSetup">🐾 내 펫 · 상점</button>
+      <div class="pet-choice-wait">
+        <button type="button" id="petShopBtnSetup" class="pet-shop-btn">🏪 상점</button>
+        <button type="button" id="petCareBtnSetup">🐾 펫 키우기</button>
+      </div>
     </div>
   </div>
 
@@ -541,7 +548,10 @@
       <button id="retryBtn">↺ 다른 범위로 다시 연습하기</button>
       <button id="dashFromEndBtn" class="secondary" style="margin-top:10px;">📊 내 학습 기록 보기</button>
       <button type="button" id="titlesBtnEnd">🏅 칭호 도감</button>
-      <button type="button" id="petsBtnEnd">🐾 내 펫 · 상점</button>
+      <div class="pet-choice-wait">
+        <button type="button" id="petShopBtnEnd" class="pet-shop-btn">🏪 상점</button>
+        <button type="button" id="petCareBtnEnd">🐾 펫 키우기</button>
+      </div>
     </div>
   </div>
 
@@ -1044,8 +1054,10 @@ const openPetsCheck = () => {
   if(!classKey() || !myName()){ alert('학년·반·이름을 먼저 입력해 주세요.'); return false; }
   pets.setIdentity(classKey(), myName());
 };
-pets.bindButton(el('petsBtnSetup'), openPetsCheck);
-pets.bindButton(el('petsBtnEnd'), openPetsCheck);
+pets.bindButton(el('petShopBtnSetup'), openPetsCheck, 'shop');
+pets.bindButton(el('petCareBtnSetup'), openPetsCheck, 'care');
+pets.bindButton(el('petShopBtnEnd'), openPetsCheck, 'shop');
+pets.bindButton(el('petCareBtnEnd'), openPetsCheck, 'care');
 pets.bindAvatar(el('avatarChar'));
 if(classKey() && myName()) pets.setIdentity(classKey(), myName());   // 저장된 이름이 있으면 코인을 바로 보여 준다
 

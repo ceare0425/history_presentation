@@ -97,6 +97,10 @@
     white-space:nowrap;
   }
   .rank-badge:empty{ display:none; }
+  /* 🐾 대기 화면: 상점 · 펫 키우기 따로 (shared/pets.js가 버튼 글자와 창을 채운다) */
+  .pet-choice-wait{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+  .pet-choice-wait button.pt-open-btn{ margin:0; width:100%; padding:12px 6px; font-size:1rem; border-radius:12px; }
+  .pet-choice-wait button.pet-shop-btn, .pet-choice-wait button#petShopBtnWait{ background:#fff4d6; color:#7a5200; border-color:#f0d68a; }
   .timer{ font-weight:700; color:var(--sky1); font-variant-numeric:tabular-nums; font-size:1.25rem; }
   .streak{ font-size:.9rem; color:var(--sub); text-align:right; min-height:1.3em; flex:0 0 auto; }
   /* ⚔️ 라이벌 대결: 나와 라이벌의 층수 차이 */
@@ -461,7 +465,10 @@
       </div>
       <button type="button" id="soloBtnWait" style="margin:0 0 12px;">🧗 혼자 연습하기</button>
       <button type="button" id="titlesBtnWait">🏅 칭호 도감</button>
-      <button type="button" id="petsBtnWait">🐾 내 펫 · 상점</button>
+      <div class="pet-choice-wait">
+        <button type="button" id="petShopBtnWait" class="pet-shop-btn">🏪 상점</button>
+        <button type="button" id="petCareBtnWait">🐾 펫 키우기</button>
+      </div>
       <button type="button" id="backBtnWait" style="display:block; margin:14px auto 0; width:auto; padding:4px 8px; background:none; border:none; box-shadow:none; color:var(--sub); font-size:.9rem; font-weight:600; text-decoration:underline; cursor:pointer;">‹ 과목 다시 고르기</button>
       <details id="itemGuide" class="item-guide hidden">
         <summary>🎒 아이템 설명 보기</summary>
@@ -543,7 +550,10 @@
       <div class="rival-result" id="rivalResult"></div>
       <div class="rival-result hidden" id="raidResult"></div>
       <button type="button" id="titlesBtnEnd">🏅 칭호 도감</button>
-      <button type="button" id="petsBtnEnd">🐾 내 펫 · 상점</button>
+      <div class="pet-choice-wait">
+        <button type="button" id="petShopBtnEnd" class="pet-shop-btn">🏪 상점</button>
+        <button type="button" id="petCareBtnEnd">🐾 펫 키우기</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1598,8 +1608,10 @@ function startListening(){
   };   // 수업 참여 대기 중 바로 혼자 연습으로 (같은 과목 폴더의 solo.html)
   titles.bindButton(el('titlesBtnEnd'));
   titles.setIdentity(classKey(), playerName);
-  pets.bindButton(el('petsBtnWait'));
-  pets.bindButton(el('petsBtnEnd'));
+  pets.bindButton(el('petShopBtnWait'), null, 'shop');
+  pets.bindButton(el('petCareBtnWait'), null, 'care');
+  pets.bindButton(el('petShopBtnEnd'), null, 'shop');
+  pets.bindButton(el('petCareBtnEnd'), null, 'care');
   pets.bindAvatar(el('avatarChar'));
   pets.setIdentity(classKey(), playerName);
   pets.syncPet();   // 새로 만든 내 players 노드에 펫을 다시 올린다
