@@ -568,7 +568,7 @@ import {
   teamInfo, teamStandings, activeBonus, TEAM_OPTIONS, ITEMS,
   presenceRef, chatRef, isOffline, sweepOfflinePlayers, watchForUpdate, runTransaction
 } from '../shared/lib.js?v=20261204a';
-import { PET_INFO, PET_ORDER, PET_RULES, PLACES, MOOD_LABEL, careNow, moodOf, roomCozy, petCanvas, drawRoom, drawPet, WISHES, dayKey } from '../shared/pets.js?v=20261204e';
+import { PET_INFO, PET_ORDER, PET_RULES, PLACES, MOOD_LABEL, careNow, moodOf, roomCozy, petCanvas, sceneCanvas, WISHES, dayKey } from '../shared/pets.js?v=20261204f';
 import { buildTitleBook, unitDrawersHtml, UNIT_DRAWER_CSS, RARITY } from '../shared/titles.js?v=20261130c';
 
 const ROOM = 'world';
@@ -2213,14 +2213,16 @@ function renderPetsPane(d){
   // 방: 지금 시각의 창밖 + 데리고 다니는 펫
   const roomCv = el('petRoomCv');
   if(roomCv){
-    const ctx = roomCv.getContext('2d');
-    const nd = new Date(now);
-    drawRoom(ctx, d.room, 0, nd.getHours(), nd.getMinutes(), false);
+    // 학생 화면과 같은 움직이는 방 (펫이 돌아다니고 눈을 깜빡이고, 자거나 산책 중이면 그 모습으로)
     const a = d.active;
-    if(a && owned[a] && PET_INFO[a] && !away(a)){
-      const c = careNow(owned[a], now, cozy), m = moodOf(c, now);
-      drawPet(ctx, a, c.stage, 22, 19, { closed: m === 'sleep', sad: m === 'hungry' || m === 'sad' || m === 'dirty' || m === 'sick' });
-    }
+    const has = a && owned[a] && PET_INFO[a] && !away(a);
+    const c = has ? careNow(owned[a], now, cozy) : null;
+    const scene = sceneCanvas(has
+      ? { id: a, s: c.stage, m: moodOf(c, now), poop: c.poop, walkSeed: owned[a].walkUntil || 0, room: d.room, playUntil: d.playUntil || 0 }
+      : { id: null, room: d.room });
+    scene.className = 'pet-room';
+    scene.id = 'petRoomCv';
+    roomCv.replaceWith(scene);
   }
 }
 async function loadAndRenderPetsPane(force){

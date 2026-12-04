@@ -1182,7 +1182,7 @@ function drawWalkScene(ctx, t, seed){
   WALK_SCENES[k](ctx, t);
 }
 
-function sceneCanvas(st){
+export function sceneCanvas(st){
   const cv = document.createElement('canvas');
   cv.width = 64; cv.height = 40; cv.className = 'pt-cv pt-scene';
   cv._scene = st;
