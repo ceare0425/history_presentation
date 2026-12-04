@@ -1521,6 +1521,11 @@ export function mountPets(deps, opts){
     const c = careNow(data.owned[data.active], now);
     return { id: data.active, s: c.stage, m: isAway(data.active, now) ? 'explore' : moodOf(c, now), p: c.poop };
   }
+  // 게임·퀴즈 화면용 — 데려가는 펫이 탐험 중이면 펫이 없는 것처럼 본다(캐릭터는 기본 이모지, 능력 없음)
+  function gameInfo(){
+    const i = activeInfo();
+    return i && i.m !== 'explore' ? i : null;
+  }
   // 🗺️ 탐험 중인 펫들 { 펫id: {place, long, at, until} } — 예전 한 마리 기록(explore)도 함께 읽는다
   function tripsOf(d){
     const t = Object.assign({}, (d && d.explores) || {});
@@ -1548,7 +1553,8 @@ export function mountPets(deps, opts){
   function sync(force){
     const info = activeInfo();
     const sig = JSON.stringify(info);
-    avatars.forEach(a => renderAvatar(a, info));
+    const gInfo = gameInfo();
+    avatars.forEach(a => renderAvatar(a, gInfo));
     if(!force && sig === lastSig) return;
     lastSig = sig;
     if(opts.onPet) opts.onPet(info);
@@ -2520,7 +2526,7 @@ export function mountPets(deps, opts){
       const stat = `<div class="pt-note" style="margin:2px 0 4px"><b>${MOOD_LABEL[mood]}</b> · <span${lowCls(cs.food)}>🍙 배부름 ${num(cs.food)}</span> · <span${lowCls(cs.fun)}>😊 기분 ${num(cs.fun)}</span> · <span${lowCls(cs.energy)}>⚡ 체력 ${num(cs.energy)}</span> · <span${cs.poop >= 2 ? ' style="color:#e5484d;font-weight:800"' : ''}>💩 똥 ${cs.poop}/${R.sickPoop}</span></div>`;
       g += `<div class="pt-card ${inf.rare ? 'rare' : ''}"><div class="pt-card-top"><b>${escapeHtml(inf.name)}</b>${inf.rare ? '<span class="pt-rare">희귀</span>' : ''}</div>${stat}
         <div class="pt-evo" data-slot="evo-${id}"></div>
-        <div class="pt-lore">${escapeHtml(inf.lore)}</div>${ab ? `<div class="pt-skill">${ab.icon} <b>${escapeHtml(ab.name)}</b> ${escapeHtml(ab.text)}<small>아이템전 능력 · 진화하면 ${escapeHtml(abilityLadder(id))}</small></div>` : ''}${data.active === id ? '<span class="pt-note">✔ 지금 데려가는 중</span>' : `<button type="button" class="pt-act go" data-own="${id}">🐾 데려가기${isAway(id, now) ? ' 🗺️' : ''}</button>`}</div>`;
+        <div class="pt-lore">${escapeHtml(inf.lore)}</div>${ab ? `<div class="pt-skill">${ab.icon} <b>${escapeHtml(ab.name)}</b> ${escapeHtml(ab.text)}<small>아이템전 능력 · 진화하면 ${escapeHtml(abilityLadder(id))}</small></div>` : ''}${data.active === id ? '<span class="pt-note">✔ 지금 데려가는 중</span>' : (isAway(id, now) ? `<button type="button" class="pt-act go" disabled title="탐험에서 돌아오면 데려갈 수 있어요">🗺️ 탐험 중</button>` : `<button type="button" class="pt-act go" data-own="${id}">🐾 데려가기</button>`)}</div>`;
     });
     return g + '</div></div>';
   }
@@ -2742,6 +2748,7 @@ export function mountPets(deps, opts){
       return;
     }
     if(kind === 'own'){
+      if(isAway(id)){ setMsg('🗺️ 탐험 중인 펫은 데려갈 수 없어요'); return; }
       await tx((cur) => { if(!cur.owned || !cur.owned[id]) return; cur.active = id; return cur; });
       return;
     }
@@ -3261,7 +3268,10 @@ export function mountPets(deps, opts){
         cur.earned = (cur.earned || 0) + PET_RULES.coinPerCorrect;
         cur.day = day;
         const p = cur.active && cur.owned && cur.owned[cur.active];
-        if(p){
+        const trip = p && tripsOf(cur)[cur.active];
+        if(p && trip && trip.until > now){
+          expMsg = '🗺️ 탐험 중이라 경험치를 못 얻어요';   // 탐험 중인 펫은 경험치·기분·체력이 변하지 않는다
+        } else if(p){
           const c = careNow(p, now);
           if(c.food > 0 && !c.sick){ c.exp += 1; expMsg = '+1 경험치 ⭐'; }   // 배고프거나 아프면 경험치가 오르지 않음
           else expMsg = c.sick ? '🤒 펫이 아파서 경험치 못 얻음' : '🍙 펫이 배고파서 경험치 못 얻음';
@@ -3339,10 +3349,10 @@ export function mountPets(deps, opts){
     },
     // 정답·오답 몸짓 (게임 화면 캐릭터)
     react(correct){ avatars.forEach(a => jumpPetCanvas(a.cv, correct)); },
-    hasPet(){ return !!activeInfo(); },
+    hasPet(){ return !!gameInfo(); },
     // 아이템전 능력: {key, icon, name, v, text, petName, sick} 또는 null
     ability(mode){
-      const i = activeInfo(); if(!i) return null;
+      const i = gameInfo(); if(!i) return null;
       const ab = petAbility(i.id, i.s, mode); if(!ab) return null;
       const inf = PET_INFO[i.id];
       return Object.assign(ab, { petName: (inf && inf.names[i.s]) || '', sick: i.m === 'sick' });
@@ -3354,7 +3364,7 @@ export function mountPets(deps, opts){
       if(!el || [...avatars].some(a => a.el === el)) return;
       const a = { el, cv: null };
       avatars.add(a);
-      renderAvatar(a, activeInfo());
+      renderAvatar(a, gameInfo());
     },
     open,
     // v: 'all'(기본, 게임 화면) · 'shop' 상점만 · 'care' 펫 키우기만 (학생 첫 화면은 둘을 따로 둔다)
