@@ -96,7 +96,7 @@ export const WISHES = {
   heart:   { goal: 2,  icon: '❤️', label: '친구에게 하트',     ask: '친구들이랑 친해지고 싶어! 친구 방 2곳에 하트를 보내 줘!' },
   quiz:    { goal: 1,  icon: '📝', label: '오늘의 퀴즈 끝내기', ask: '오늘의 퀴즈, 끝까지 같이 풀어 보자!' },
   mini:    { goal: 1,  icon: '🎮', label: '놀이 한 판',        ask: '심심해~ 놀이 한 판만 하자! (간식 받기나 유물 짝 맞추기)' },
-  explore: { goal: 1,  icon: '🗺️', label: '탐험 보내기',      ask: '옛날 사람들이 살던 곳에 탐험을 떠나 보고 싶어!' }
+  explore: { goal: 1,  icon: '🗺️', label: '탐험 다녀오기',    ask: '옛날 사람들이 살던 곳에 탐험을 다녀오고 싶어! (탐험에서 돌아와 선물을 받으면 이뤄져요)' }
 };
 
 // ── 도트 데이터 (16×16, 8글자 줄은 좌우 대칭으로 펼침) ───────────
@@ -2915,6 +2915,7 @@ export function mountPets(deps, opts){
         ids.forEach(pid => {
           const x = T[pid], pl = PLACE_BY[x.place];
           endTrip(cur, pid);
+          wishBump(cur, now, 'explore');   // 소원 '탐험 다녀오기'는 보낼 때가 아니라 돌아와서 선물을 받을 때 이뤄진다
           if(!pl) return;
           const L = x.long ? R.long : R.short;
           const got = [];
@@ -2971,7 +2972,6 @@ export function mountPets(deps, opts){
         cur.owned[pid] = storeCare(c, now);
         T[pid] = { place, long: lg === '1', at: now, until: now + L.ms };
         cur.explores = T; cur.explore = null;
-        wishBump(cur, now, 'explore');
         return cur;
       });
       if(res && res.committed){ lastFind = null; xSel = null; const nm = petName(pid); toast(`🗺️ ${josa(nm, '이', '가')} ${PLACE_BY[place].n}(으)로 탐험 출발!`, `${L.label} 뒤 돌아와요`); }
