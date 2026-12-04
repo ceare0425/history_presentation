@@ -232,6 +232,16 @@
   el('subjectWorldBtn').onclick = () => goSubject('world');
   el('subjectKoreaBtn').onclick = () => goSubject('korea');
   el('subjectHanneungBtn').onclick = () => { location.href = 'hanneung/solo.html'; };
+
+  // 수업 참여 대기 화면의 '과목 다시 고르기'로 넘어온 경우: 이미 저장된 학년·반·이름으로 곧장 과목 선택 화면을 연다
+  if(location.hash === '#subject-join'){
+    const savedName = localStorage.getItem(NAME_KEY) || '';
+    if(grade && cls && savedName){
+      el('step2Summary').innerHTML = `<b>${grade}학년 ${cls}반 ${escapeHtml(savedName)}</b>님, 어떻게 참여할까요?`;
+      pets.setIdentity(`${grade}-${cls}`, savedName);
+      goStep3('join');
+    }
+  }
 </script>
 <script src="shared/update-notice.js?v=20261201" defer></script>
 </body>
