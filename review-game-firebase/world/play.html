@@ -2882,13 +2882,14 @@ async function join(name){
   localStorage.setItem(SHARED_NAME_KEY, playerName);
 
   // 지난 게임이 끝난 채 남아 있으면(종료 5분 경과 또는 접속자 없음) 초기화한 뒤 참여 — 들어오자마자 종료 화면이 뜨는 것을 막음
-  await autoResetIfStale(ROOM);
+  // 세 요청을 동시에 보낸다(왕복 대기 3번 → 1번). 초기화가 실제로 일어났으면 그 사이 지워졌을 수 있어 다시 읽는다.
   const pRef = roomRef(ROOM, 'players', playerId);
-  const snap = await get(pRef);
+  const playersRef = roomRef(ROOM, 'players');
+  let [wasReset, snap, existingSnap] = await Promise.all([autoResetIfStale(ROOM), get(pRef), get(playersRef)]);
+  if(wasReset) [snap, existingSnap] = await Promise.all([get(pRef), get(playersRef)]);
   if(snap.exists()){
     await update(pRef, { name: playerName, cls: classKey(), lastActive: serverNow(), left_solo: null, offlineAt: null });
   } else {
-    const existingSnap = await get(roomRef(ROOM, 'players'));
     const existingAvatars = Object.values(existingSnap.val()||{}).map(pp=>pp.avatar).filter(Boolean);
     const avatar = pickAvatarEmoji(existingAvatars);
     await set(pRef, {
@@ -2907,7 +2908,9 @@ async function join(name){
 async function tryAutoJoin(){
   if(joinedAlready) return;
   if(!selectedGrade || !selectedClass || !playerName){ showView('joinView'); return; }
-  const allowed = await checkRosterAllowed(classKey(), playerName);
+  // student.html에서 방금 명단 확인을 마치고 넘어온 경우(같은 학년·반·이름)에는 같은 조회를 또 하지 않는다
+  const preOk = sessionStorage.getItem('rg_fb_roster_ok') === classKey() + '/' + playerName;
+  const allowed = preOk || await checkRosterAllowed(classKey(), playerName);
   if(!allowed){
     el('joinMsg').textContent = '명단에 없는 이름이에요. 학년·반·이름을 확인해주세요.';
     showView('joinView');

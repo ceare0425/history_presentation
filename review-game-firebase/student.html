@@ -227,6 +227,8 @@
 
   function goSubject(subject){
     const page = mode === 'join' ? 'play.html' : 'solo.html';
+    // 이 화면에서 명단 확인을 마친 학년·반·이름 — 수업 참여 화면이 같은 조회를 다시 하지 않게 알려 준다
+    try{ sessionStorage.setItem('rg_fb_roster_ok', `${grade}-${cls}/${localStorage.getItem(NAME_KEY) || ''}`); }catch(_e){}
     location.href = subject + '/' + page;
   }
   el('subjectWorldBtn').onclick = () => goSubject('world');
