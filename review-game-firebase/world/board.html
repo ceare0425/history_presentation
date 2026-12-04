@@ -538,7 +538,7 @@
 </div>
 
 <script type="module">
-import { roomRef, ref, db, update, onValue, serverNow, fmtTime, escapeHtml, rankedPlayers, teamInfo, teamStandings, activeBonus, ITEMS, ITEM_FX_MS, TEAM_OPTIONS, sweepOfflinePlayers, watchForUpdate } from '../shared/lib.js?v=20261012b';
+import { roomRef, ref, db, update, onValue, serverNow, fmtTime, escapeHtml, rankedPlayers, teamInfo, teamStandings, activeBonus, ITEMS, ITEM_FX_MS, TEAM_OPTIONS, sweepOfflinePlayers, autoResetIfStale, watchForUpdate } from '../shared/lib.js?v=20261204a';
 import { RARITY } from '../shared/titles.js?v=20261130c';
 import { petCanvas, updatePetCanvas } from '../shared/pets.js?v=20261202p';
 
@@ -1492,6 +1492,7 @@ setInterval(()=>{
   if(!running) location.reload();
 }, 1000);
 setInterval(()=> sweepOfflinePlayers(ROOM, playersObj), 2000);   // 연결이 10초 넘게 끊긴 학생 자동 내보내기
+setInterval(()=> autoResetIfStale(ROOM, { onlyStale:true }), 5000);   // 종료 5분 뒤 자동 초기화(시상대를 볼 시간은 남김)
 </script>
 </body>
 </html>

@@ -569,12 +569,12 @@
 <script type="module">
 import {
   roomRef, ref, db, onValue, onChildAdded, onChildChanged, get, set, update, push, runTransaction, onDisconnect, serverNow, escapeHtml, chatRef,
-  OFFLINE_MARK, isOffline, sweepOfflinePlayers, watchForUpdate,
+  OFFLINE_MARK, isOffline, sweepOfflinePlayers, autoResetIfStale, watchForUpdate,
   isCorrect, computeGain, fmtTime, shuffle, pickAvatarEmoji, rankedPlayers,
   recencyWeightFn, weightedQueue,
   teamInfo, teamStandings, activeBonus,
   ITEMS, ITEM_FX_MS, rollItem, rollLottery, inTopGroup, inTopRanks, NANTA_TARGET_TOP, inBottomGroup, inLowerHalf, isLastGroup, attackCandidates, pickAttackTarget, pickTargetTeam, teamAttackBias, isTeamLeader
-} from '../shared/lib.js?v=20261023a';
+} from '../shared/lib.js?v=20261204a';
 import { mountTitles } from '../shared/titles.js?v=20261130c';
 import { mountPets } from '../shared/pets.js?v=20261202p';
 
@@ -2852,6 +2852,8 @@ async function join(name){
   localStorage.setItem(STORAGE_ID_KEY, playerId);
   localStorage.setItem(SHARED_NAME_KEY, playerName);
 
+  // 지난 게임이 끝난 채 남아 있으면(종료 5분 경과 또는 접속자 없음) 초기화한 뒤 참여 — 들어오자마자 종료 화면이 뜨는 것을 막음
+  await autoResetIfStale(ROOM);
   const pRef = roomRef(ROOM, 'players', playerId);
   const snap = await get(pRef);
   if(snap.exists()){

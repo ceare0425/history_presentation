@@ -107,6 +107,46 @@ export function sweepOfflinePlayers(roomId, players) {
   });
 }
 
+// ── 종료된 라운드 자동 초기화 ─────────────────────────
+// 관리자의 '전체 초기화' 버튼을 안 눌러도, 라운드가 끝난 뒤
+//  ① 종료 후 AUTO_RESET_MS(5분)가 지났거나  ② (onlyStale가 아닐 때) 접속해 있는 학생이 한 명도 없으면
+// 같은 범위(players·item_events·raid_hits·raid_state·round)를 초기화한다. 대기 화면 설정(팀전·아이템전·레이드 등)은 유지.
+// ②는 학생이 들어올 때만 쓴다 — 전광판은 끝난 직후 학생들이 나가도 시상대를 보여 줘야 하므로 ①만 쓴다.
+// round 노드를 트랜잭션으로 먼저 바꾸므로 여러 화면이 동시에 불러도 한 번만 지운다.
+export const AUTO_RESET_MS = 5 * 60 * 1000;
+const KEEP_ROUND_KEYS = ["team_mode", "team_count", "items_mode", "rival_mode", "raid_mode", "raid_diff", "raid_boss"];
+function isRoundOver(r, now) {
+  return !!r && (r.status === "ended" || (r.status === "running" && r.end_time != null && now >= r.end_time));
+}
+export async function autoResetIfStale(roomId, { onlyStale = false } = {}) {
+  try {
+    const [rs, ps] = await Promise.all([get(roomRef(roomId, "round")), get(roomRef(roomId, "players"))]);
+    const r = rs.val();
+    const now = serverNow();
+    if (!isRoundOver(r, now)) return false;
+    const players = ps.val() || {};
+    const stale = r.end_time != null && now - r.end_time >= AUTO_RESET_MS;
+    const abandoned = !onlyStale && Object.values(players).every((p) => p && p.offlineAt && now - p.offlineAt > OFFLINE_KICK_MS);
+    if (!stale && !abandoned) return false;
+    const res = await runTransaction(roomRef(roomId, "round"), (cur) => {
+      if (cur === null) return cur;   // 아직 서버 값을 못 받은 첫 호출 — 그대로 두면 서버 값으로 다시 호출됨
+      if (!isRoundOver(cur, serverNow()) || cur.token !== r.token) return undefined;   // 그 사이 새 라운드가 시작됨 → 중단
+      const next = { status: "idle", end_time: null };
+      KEEP_ROUND_KEYS.forEach((k) => { if (cur[k] !== undefined) next[k] = cur[k]; });
+      return next;
+    });
+    const after = res.snapshot.val();
+    if (!res.committed || !after || after.status !== "idle") return false;
+    const updates = {};
+    Object.keys(players).forEach((pid) => { updates[`rooms/${roomId}/players/${pid}`] = null; });
+    updates[`rooms/${roomId}/item_events`] = null;
+    updates[`rooms/${roomId}/raid_hits`] = null;
+    updates[`rooms/${roomId}/raid_state`] = null;
+    await update(ref(db), updates);
+    return true;
+  } catch (_e) { return false; }
+}
+
 // ── 정답 채점 (기존 파이썬 서버의 normalize_answer / is_correct 이식) ──
 const STRIP_RE = /[\s.,·・()\[\]{}'"‘’“”\-·]/g;
 
