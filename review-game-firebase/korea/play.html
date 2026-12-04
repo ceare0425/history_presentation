@@ -2924,6 +2924,10 @@ async function tryAutoJoin(){
   // 서버 응답을 기다리는 동안 빈 화면이 보이지 않게 대기 화면을 먼저 띄운다 (실패하면 아래에서 참여 화면으로 되돌림)
   el('waitName').textContent = playerName + '님';
   el('waitSub').textContent = '수업에 연결하는 중...';
+  // 연결이 끝나기 전에도 칭호·상점·펫 키우기 버튼이 처음부터 제 모양으로 보이게 먼저 꾸며 둔다 (연결 후 startListening에서 다시 걸어도 무방)
+  titles.bindButton(el('titlesBtnWait'));
+  pets.bindButton(el('petShopBtnWait'), null, 'shop');
+  pets.bindButton(el('petCareBtnWait'), null, 'care');
   showView('waitingView');
   join(playerName).catch(()=>{ joinedAlready = false; el('waitSub').textContent = WAIT_SUB_TEXT; showView('joinView'); });
 }
