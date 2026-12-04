@@ -462,6 +462,7 @@
       <button type="button" id="soloBtnWait" style="margin:0 0 12px;">🧗 혼자 연습하기</button>
       <button type="button" id="titlesBtnWait">🏅 칭호 도감</button>
       <button type="button" id="petsBtnWait">🐾 내 펫 · 상점</button>
+      <button type="button" id="backBtnWait" style="margin-top:12px;">← 처음 화면으로 돌아가기</button>
       <details id="itemGuide" class="item-guide hidden">
         <summary>🎒 아이템 설명 보기</summary>
         <div class="item-guide-intro" id="itemGuideIntro"></div>
@@ -1578,7 +1579,18 @@ let myNodeUnsubs = [];       // 내 id에 묶인 구독 — 다시 참여하면 
 function startListening(){
   showView('waitingView');
   titles.bindButton(el('titlesBtnWait'));
-  el('soloBtnWait').onclick = () => { location.href = 'solo.html'; };   // 수업 참여 대기 중 바로 혼자 연습으로 (같은 과목 폴더의 solo.html)
+  el('soloBtnWait').onclick = () => { location.href = 'solo.html'; };
+  // 잘못 들어왔을 때: 수업 참여를 취소(참여 기록 삭제)하고 학년·반·이름 고르는 처음 화면으로 돌아간다
+  el('backBtnWait').onclick = () => {
+    if(kicked) return;
+    kicked = true;   // 내 노드가 지워질 때 '내보내졌어요' 알림이 뜨지 않도록
+    const pRef = playerId ? roomRef(ROOM, 'players', playerId) : null;
+    if(pRef){ onDisconnect(pRef).cancel().catch(()=>{}); set(pRef, null).catch(()=>{}); }
+    stopChat();
+    localStorage.removeItem(STORAGE_ID_KEY);
+    clearFxState();
+    location.href = '../student.html';
+  };   // 수업 참여 대기 중 바로 혼자 연습으로 (같은 과목 폴더의 solo.html)
   titles.bindButton(el('titlesBtnEnd'));
   titles.setIdentity(classKey(), playerName);
   pets.bindButton(el('petsBtnWait'));
