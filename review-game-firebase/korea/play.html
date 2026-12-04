@@ -837,6 +837,11 @@ function itemRollOpts(){
 }
 
 // HUD의 층수 배지 옆에 표시할 실시간 등수 ("N명 중 M등" / 팀전은 "N팀 중 M등")
+// 내가 맞힌 문제 수 (등수 배지 옆에 함께 표시)
+function myCorrectText(){
+  const m = allPlayers.find(p=>p.id===playerId);
+  return m ? ` · ✅ ${m.correct||0}문제` : '';
+}
 function updateRankBadge(){
   const badge = el('rankBadge');
   if(!badge) return;
@@ -845,11 +850,11 @@ function updateRankBadge(){
     if(!myTeam){ badge.textContent = ''; return; }
     const standings = teamStandings(allPlayers);
     const idx = standings.findIndex(s=>s.team===myTeam);
-    badge.textContent = idx>=0 ? `${idx+1}등 / ${standings.length}팀 중` : '';
+    badge.textContent = idx>=0 ? `${idx+1}등 / ${standings.length}팀 중${myCorrectText()}` : '';
   } else {
     const ranked = rankedPlayers(allPlayers);
     const idx = ranked.findIndex(p=>p.id===playerId);
-    badge.textContent = idx>=0 ? `${idx+1}등 / ${ranked.length}명 중` : '';
+    badge.textContent = idx>=0 ? `${idx+1}등 / ${ranked.length}명 중${myCorrectText()}` : '';
   }
 }
 
