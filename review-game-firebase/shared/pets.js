@@ -1504,7 +1504,7 @@ export function mountPets(deps, opts){
   const rareProg = (id) => isAdminView() ? { ok: true, text: '관리자 계정 · 조건 없이 열림' } : ext ? rareProgress(id, data, ext) : null;
   const nowMs = () => (serverNow ? serverNow() : Date.now());
 
-  function toast(text, sub){
+  function toast(text, sub, ms){
     let box = document.querySelector('.pt-toasts');
     if(!box){ box = document.createElement('div'); box.className = 'pt-toasts'; document.body.appendChild(box); }
     const d = document.createElement('div');
@@ -1512,7 +1512,7 @@ export function mountPets(deps, opts){
     d.innerHTML = escapeHtml(text) + (sub ? `<small>${escapeHtml(sub)}</small>` : '');
     box.appendChild(d);
     while(box.children.length > 3) box.firstElementChild.remove();   // 최대 3개까지만 쌓임(오래된 것부터 제거)
-    setTimeout(() => d.remove(), 1800);
+    setTimeout(() => d.remove(), ms || 1800);
   }
 
   function activeInfo(){
@@ -1724,6 +1724,20 @@ export function mountPets(deps, opts){
       keys.forEach(k => { if(cur.gifts[k]){ delete cur.gifts[k]; changed = true; } });
       return changed ? cur : undefined;
     });
+  }
+
+  // 📬 우편이 도착하면 알림 — 처음 접속 때는 쌓여 있는 개수, 이후에는 새로 온 것만
+  let mailSeen = null;
+  function checkMail(){
+    const keys = Object.keys(data.mailbox || {});
+    if(!mailSeen){
+      mailSeen = new Set(keys);
+      if(keys.length) toast(`📬 우편이 ${keys.length}개 와 있어요!`, '🐾 펫 키우기 → 📬 우편함에서 받아 보세요', 4000);
+      return;
+    }
+    const fresh = keys.filter(k => !mailSeen.has(k));
+    mailSeen = new Set(keys);
+    if(fresh.length) toast('📬 우편이 도착했어요!', '🐾 펫 키우기 → 📬 우편함에서 받아 보세요', 4000);
   }
 
   function checkReady(){
@@ -3245,7 +3259,7 @@ export function mountPets(deps, opts){
       name = String(name || '').trim().slice(0, 20);
       if(ident && cls && name && ident.cls === String(cls) && ident.name === name) return;
       if(unsub){ unsub(); unsub = null; }
-      data = {}; loaded = false; lastSig = null; ext = null; extBusy = false; rareAnn = {}; readyToasted = {}; quizState = null; quizFb = null; qrOpen = false; qrDraft = null; lastFind = null; xToasted = {}; xSel = null; wishToasted = null;
+      data = {}; loaded = false; lastSig = null; ext = null; extBusy = false; rareAnn = {}; readyToasted = {}; quizState = null; quizFb = null; qrOpen = false; qrDraft = null; lastFind = null; xToasted = {}; xSel = null; wishToasted = null; mailSeen = null;
       ident = (cls && name) ? { cls: String(cls), name } : null;
       updateButtons();
       sync(true);
@@ -3264,6 +3278,7 @@ export function mountPets(deps, opts){
         sync();
         updateButtons();
         checkReady();
+        checkMail();
         if(!isAdminView() && (!ext || (Date.now() - extAt > 120000))) loadExt(); else checkRare();
         if(overlay) render();
       }, () => { loaded = true; updateButtons(); if(overlay) render(); });
