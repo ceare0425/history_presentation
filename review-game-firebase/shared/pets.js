@@ -1081,6 +1081,107 @@ export function drawRoom(ctx, room, t, hour, min, play){
 
 
 // 펫 키우기 장면 = 꾸민 방 64×40: st = {id, s, m, poop, room, playUntil} (id가 없으면 빈 방만)
+// 🦮 산책 풍경 — 산책을 나갈 때마다 하나가 정해진다 (walkUntil 값으로 고르므로 20초 동안은 같은 풍경)
+const wrapX = (t, i, gap, speed, span) => Math.round((((i * gap - t / speed) % span) + span) % span);
+const WALK_SCENES = [
+  // 0 풀밭
+  (ctx, t) => {
+    ctx.fillStyle = '#8fd0f5'; ctx.fillRect(0, 0, 64, 40);
+    ctx.fillStyle = '#b5e1f8'; ctx.fillRect(0, 14, 64, 10);
+    ctx.fillStyle = '#d6effb'; ctx.fillRect(0, 24, 64, 9);
+    ctx.fillStyle = '#a9cfb0';
+    for(let i = 0; i < 6; i++){ const x = wrapX(t, i, 20, 120, 120) - 20; ctx.fillRect(x, 29, 14, 4); ctx.fillRect(x + 2, 27, 10, 2); }
+    ctx.fillStyle = '#4f8f3a'; ctx.fillRect(0, 33, 64, 1);
+    ctx.fillStyle = '#7bbf55'; ctx.fillRect(0, 34, 64, 6);
+    ctx.fillStyle = '#5f9e45';
+    for(let i = 0; i < 8; i++){ const x = wrapX(t, i, 11, 35, 88) - 12; ctx.fillRect(x, 36, 1, 2); ctx.fillRect(x + 2, 35, 1, 3); }
+    ctx.fillStyle = '#ffffff';
+    for(let i = 0; i < 3; i++){ const x = wrapX(t, i, 25, 90, 75) - 9; ctx.fillRect(x, 5 + i * 4, 6, 1); ctx.fillRect(x + 1, 4 + i * 4, 4, 1); }
+  },
+  // 1 바닷가
+  (ctx, t) => {
+    ctx.fillStyle = '#8fd8f7'; ctx.fillRect(0, 0, 64, 40);
+    ctx.fillStyle = '#c5ecfb'; ctx.fillRect(0, 14, 64, 10);
+    ctx.fillStyle = '#ffe27a'; ctx.fillRect(51, 4, 6, 6); ctx.fillRect(50, 5, 8, 4); ctx.fillRect(52, 3, 4, 8);
+    ctx.fillStyle = '#ffffff';
+    for(let i = 0; i < 3; i++){ const x = wrapX(t, i, 25, 110, 75) - 9; ctx.fillRect(x, 6 + i * 5, 6, 1); ctx.fillRect(x + 1, 5 + i * 5, 4, 1); }
+    ctx.fillStyle = '#3f9ee0'; ctx.fillRect(0, 22, 64, 11);
+    ctx.fillStyle = '#6fbdf0'; ctx.fillRect(0, 22, 64, 2);
+    ctx.fillStyle = '#d4efff';
+    for(let i = 0; i < 7; i++){ const x = wrapX(t, i, 12, 70, 84) - 10; ctx.fillRect(x, 26 + (i % 3) * 2, 5, 1); }
+    ctx.fillStyle = '#c9a45c'; ctx.fillRect(0, 33, 64, 1);
+    ctx.fillStyle = '#f3dea0'; ctx.fillRect(0, 34, 64, 6);
+    ctx.fillStyle = '#d9bd7a';
+    for(let i = 0; i < 9; i++){ const x = wrapX(t, i, 9, 30, 81) - 10; ctx.fillRect(x, 36 + (i % 3), 2, 1); }
+    ctx.fillStyle = '#ff9aa8'; const sx = wrapX(t, 1, 30, 30, 90) - 12; ctx.fillRect(sx, 37, 3, 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(sx + 1, 37, 1, 1);   // 조개
+  },
+  // 2 눈 내리는 겨울길
+  (ctx, t) => {
+    ctx.fillStyle = '#9fb3cc'; ctx.fillRect(0, 0, 64, 40);
+    ctx.fillStyle = '#bccbdd'; ctx.fillRect(0, 14, 64, 10);
+    ctx.fillStyle = '#d3dfec'; ctx.fillRect(0, 24, 64, 9);
+    ctx.fillStyle = '#eef3f9';
+    for(let i = 0; i < 6; i++){ const x = wrapX(t, i, 20, 120, 120) - 20; ctx.fillRect(x, 29, 14, 4); ctx.fillRect(x + 2, 27, 10, 2); }
+    ctx.fillStyle = '#7f98b8'; ctx.fillRect(0, 33, 64, 1);
+    ctx.fillStyle = '#f7fbff'; ctx.fillRect(0, 34, 64, 6);
+    ctx.fillStyle = '#d6e3f2';
+    for(let i = 0; i < 7; i++){ const x = wrapX(t, i, 12, 30, 84) - 10; ctx.fillRect(x, 36 + (i % 3), 3, 1); }
+    ctx.fillStyle = '#ffffff';
+    for(let i = 0; i < 16; i++){ const y = Math.floor((i * 7 + t / 55) % 40), x = Math.round((i * 19 + Math.sin(t / 500 + i) * 2) % 64); ctx.fillRect(x, y, 1, 1); }
+  },
+  // 3 저녁 노을
+  (ctx, t) => {
+    ctx.fillStyle = '#e8805a'; ctx.fillRect(0, 0, 64, 40);
+    ctx.fillStyle = '#f5ac66'; ctx.fillRect(0, 12, 64, 10);
+    ctx.fillStyle = '#fbd58f'; ctx.fillRect(0, 22, 64, 11);
+    ctx.fillStyle = '#fff1b8'; ctx.fillRect(26, 27, 12, 6); ctx.fillRect(28, 25, 8, 2);
+    ctx.fillStyle = '#ffd9bd';
+    for(let i = 0; i < 3; i++){ const x = wrapX(t, i, 25, 100, 75) - 9; ctx.fillRect(x, 6 + i * 5, 7, 1); ctx.fillRect(x + 1, 5 + i * 5, 5, 1); }
+    ctx.fillStyle = '#8a5a7a';
+    for(let i = 0; i < 6; i++){ const x = wrapX(t, i, 20, 120, 120) - 20; ctx.fillRect(x, 29, 14, 4); ctx.fillRect(x + 2, 27, 10, 2); }
+    ctx.fillStyle = '#3b5526'; ctx.fillRect(0, 33, 64, 1);
+    ctx.fillStyle = '#6a8f3f'; ctx.fillRect(0, 34, 64, 6);
+    ctx.fillStyle = '#4d6f2c';
+    for(let i = 0; i < 8; i++){ const x = wrapX(t, i, 11, 35, 88) - 12; ctx.fillRect(x, 36, 1, 2); ctx.fillRect(x + 2, 35, 1, 3); }
+    ctx.fillStyle = '#c0501f';   // 날리는 낙엽
+    for(let i = 0; i < 6; i++){ const y = Math.floor((i * 9 + t / 70) % 36), x = Math.round(((i * 23 - t / 40) % 70 + 70) % 70) - 3; ctx.fillRect(x, y, 2, 1); }
+  },
+  // 4 별 뜨는 밤
+  (ctx, t) => {
+    ctx.fillStyle = '#1b2447'; ctx.fillRect(0, 0, 64, 40);
+    ctx.fillStyle = '#27336a'; ctx.fillRect(0, 20, 64, 13);
+    ctx.fillStyle = '#fff6c9';
+    for(let i = 0; i < 14; i++){ if((t / 400 + i) % 3 < 2.4) ctx.fillRect((i * 23 + 7) % 62, (i * 11) % 24 + 2, 1, 1); }
+    ctx.fillStyle = '#fff3b0'; ctx.fillRect(48, 6, 6, 4); ctx.fillRect(49, 5, 4, 6);   // 초승달 (둥근 달에서 오른쪽을 파냄)
+    ctx.fillStyle = '#1b2447'; ctx.fillRect(51, 5, 3, 3); ctx.fillRect(50, 6, 4, 2);
+    ctx.fillStyle = '#34457f';
+    for(let i = 0; i < 6; i++){ const x = wrapX(t, i, 20, 120, 120) - 20; ctx.fillRect(x, 29, 14, 4); ctx.fillRect(x + 2, 27, 10, 2); }
+    ctx.fillStyle = '#16301f'; ctx.fillRect(0, 33, 64, 1);
+    ctx.fillStyle = '#2f5a3a'; ctx.fillRect(0, 34, 64, 6);
+    ctx.fillStyle = '#244a2e';
+    for(let i = 0; i < 8; i++){ const x = wrapX(t, i, 11, 35, 88) - 12; ctx.fillRect(x, 36, 1, 2); ctx.fillRect(x + 2, 35, 1, 3); }
+    ctx.fillStyle = '#ffe97a';   // 반딧불이
+    for(let i = 0; i < 5; i++){ if((t / 300 + i * 1.7) % 2 < 1.4) ctx.fillRect(Math.round(((i * 17 - t / 60) % 68 + 68) % 68) - 2, 30 + Math.round(Math.sin(t / 400 + i) * 3) + (i % 3) * 2, 1, 1); }
+  },
+  // 5 벚꽃길
+  (ctx, t) => {
+    ctx.fillStyle = '#bfe3ff'; ctx.fillRect(0, 0, 64, 40);
+    ctx.fillStyle = '#d9eeff'; ctx.fillRect(0, 14, 64, 10);
+    ctx.fillStyle = '#eaf6ff'; ctx.fillRect(0, 24, 64, 9);
+    ctx.fillStyle = '#ffd3df';   // 멀리 핀 벚나무
+    for(let i = 0; i < 5; i++){ const x = wrapX(t, i, 24, 120, 120) - 20; ctx.fillRect(x, 27, 12, 6); ctx.fillRect(x + 2, 25, 8, 2); ctx.fillStyle = '#b98a6a'; ctx.fillRect(x + 5, 31, 2, 2); ctx.fillStyle = '#ffd3df'; }
+    ctx.fillStyle = '#4f8f3a'; ctx.fillRect(0, 33, 64, 1);
+    ctx.fillStyle = '#8ccf6a'; ctx.fillRect(0, 34, 64, 6);
+    ctx.fillStyle = '#ffb7c9';
+    for(let i = 0; i < 9; i++){ const x = wrapX(t, i, 11, 35, 99) - 12; ctx.fillRect(x, 36 + (i % 3), 2, 1); }
+    for(let i = 0; i < 12; i++){ const y = Math.floor((i * 5 + t / 80) % 38), x = Math.round(((i * 13 - t / 50) % 70 + 70) % 70) - 3; ctx.fillRect(x, y, 2, 1); }
+  }
+];
+function drawWalkScene(ctx, t, seed){
+  const k = Math.floor((seed || 0) / 1000) % WALK_SCENES.length;
+  WALK_SCENES[k](ctx, t);
+}
+
 function sceneCanvas(st){
   const cv = document.createElement('canvas');
   cv.width = 64; cv.height = 40; cv.className = 'pt-cv pt-scene';
@@ -1091,13 +1192,7 @@ function sceneCanvas(st){
     const m = s.m, walking = m === 'walk', sleeping = m === 'sleep', hasPet = !!petById[s.id];
     const d = new Date(), play = hasPet && s.playUntil && Date.now() < s.playUntil && !walking && !sleeping;
     if(walking && hasPet){
-      // 산책 중: 풀밭이 흘러감
-      ctx.fillStyle = '#cfe8b0'; ctx.fillRect(0, 0, 64, 40);
-      ctx.fillStyle = '#8cc46a'; ctx.fillRect(0, 33, 64, 7);
-      ctx.fillStyle = '#5f9e45';
-      for(let i = 0; i < 8; i++){ const x = Math.round(((i * 11 - t / 35) % 88 + 88) % 88) - 12; ctx.fillRect(x, 32, 1, 2); ctx.fillRect(x + 2, 31, 1, 3); }
-      ctx.fillStyle = '#ffffff';
-      for(let i = 0; i < 3; i++){ const x = Math.round(((i * 25 - t / 90) % 75 + 75) % 75) - 9; ctx.fillRect(x, 5 + i * 4, 6, 1); ctx.fillRect(x + 1, 4 + i * 4, 4, 1); }
+      drawWalkScene(ctx, t, s.walkSeed);   // 산책 중: 산책마다 정해진 풍경이 흘러감
     } else {
       drawRoom(ctx, s.room, t, d.getHours(), d.getMinutes(), play);
     }
@@ -2668,7 +2763,7 @@ export function mountPets(deps, opts){
       const slot = frag.querySelector('[data-slot="big"]');
       if(slot){
         if(!sceneCv) sceneCv = sceneCanvas({});
-        Object.assign(sceneCv._scene, info ? { id: info.id, s: info.s, m: info.m, poop: info.p } : { id: null }, { room: data.room, playUntil: data.playUntil || 0 });
+        Object.assign(sceneCv._scene, info ? { id: info.id, s: info.s, m: info.m, poop: info.p, walkSeed: ((data.owned || {})[info.id] || {}).walkUntil || 0 } : { id: null }, { room: data.room, playUntil: data.playUntil || 0 });
         slot.appendChild(sceneCv); reviveActor(sceneCv);
       }
       const pslot = frag.querySelector('[data-slot="shopprev"]');
@@ -2682,7 +2777,7 @@ export function mountPets(deps, opts){
         const f = friends.find(x => x.name === friendSel);
         if(f){
           if(!friendCv || friendCv._who !== f.name){ friendCv = sceneCanvas({}); friendCv._who = f.name; }
-          Object.assign(friendCv._scene, f.info ? { id: f.info.id, s: f.info.s, m: f.info.m, poop: f.info.p } : { id: null }, { room: f.d.room, playUntil: f.d.playUntil || 0 });
+          Object.assign(friendCv._scene, f.info ? { id: f.info.id, s: f.info.s, m: f.info.m, poop: f.info.p, walkSeed: ((f.d.owned || {})[f.info.id] || {}).walkUntil || 0 } : { id: null }, { room: f.d.room, playUntil: f.d.playUntil || 0 });
           fslot.appendChild(friendCv); reviveActor(friendCv);
         }
       }
