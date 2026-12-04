@@ -1959,8 +1959,7 @@ export function mountPets(deps, opts){
       const f = friends.find(x => x.name === friendSel);
       if(f){
         const dk = dayKey(now), hd = f.d.heartDay;
-        const isAdminF = ADMIN_VIEWERS.includes(f.cls + '/' + f.name);   // 관리자 계정에는 하트를 줄 수 없다
-        const isSelf = isAdminF || (f.cls === ident.cls && f.name === ident.name);   // 관리자 칸에서 내 방을 볼 때는 하트 불가
+        const isSelf = f.cls === ident.cls && f.name === ident.name;   // 관리자 칸에서 내 방을 볼 때는 하트 불가
         const gave = isSelf || !!(hd && hd.k === dk && hd.by && (hd.by[heartKey()] || (f.cls === ident.cls && hd.by[nameKey(ident.name)])));
         const pn = f.info ? PET_INFO[f.info.id].names[f.info.s] : '펫 없음';
         return `<div class="pt-sec"><button type="button" class="pt-act" data-fback="1">← ${clsLabel(friendCls)} 목록</button><h4>🏘️ ${f.cls !== ident.cls ? clsLabel(friendCls) + ' ' : ''}${escapeHtml(f.name)}의 방</h4>
@@ -1968,7 +1967,7 @@ export function mountPets(deps, opts){
             <div class="pt-mine-name">${escapeHtml(pn)}<small>${f.info ? MOOD_LABEL[f.info.m] : ''}</small></div>
             <div class="pt-bar"><span style="text-align:left">🛋️ 아늑함</span><i><b class="exp" style="width:${Math.min(100, roomCozy(f.d.room) / 18 * 100)}%"></b></i><span>${roomCozy(f.d.room)}</span></div>
             <div class="pt-bar"><span style="text-align:left">❤️ 하트</span><span class="pt-poops">받은 하트 ${f.d.hearts | 0}개</span><span></span></div>
-            <div class="pt-acts"><button type="button" class="pt-act ${gave ? '' : 'warn'}" data-heart="${escapeHtml(f.name)}" ${gave ? 'disabled' : ''}>${isAdminF ? '👑 관리자 방이에요' : isSelf ? '❤️ 내 방이에요' : gave ? '❤️ 오늘 하트를 줬어요' : `❤️ 하트 주기 <small>(친구 펫 기분 +${PET_RULES.heartFun})</small>`}</button></div>
+            <div class="pt-acts"><button type="button" class="pt-act ${gave ? '' : 'warn'}" data-heart="${escapeHtml(f.name)}" ${gave ? 'disabled' : ''}>${isSelf ? '❤️ 내 방이에요' : gave ? '❤️ 오늘 하트를 줬어요' : `❤️ 하트 주기 <small>(친구 펫 기분 +${PET_RULES.heartFun})</small>`}</button></div>
             <div class="pt-msg">${escapeHtml(msg)}</div>
           </div></div><div class="pt-note">하트는 친구 한 명에게 하루에 한 번 줄 수 있어요. 같은 학년 다른 반 친구에게도 줄 수 있어요.</div></div>`;
       }
@@ -2855,7 +2854,6 @@ export function mountPets(deps, opts){
     if(kind === 'heart'){
       const fname = id, me = ident;
       const fe = friends && friends.find(x => x.name === fname);
-      if(fe && ADMIN_VIEWERS.includes(fe.cls + '/' + fe.name)) return;
       const fcls = (fe && fe.cls) || me.cls;
       let fresh = null;
       const res = await runTransaction(ref(db, `pets/${fcls}/${fname}`), (cur) => {
