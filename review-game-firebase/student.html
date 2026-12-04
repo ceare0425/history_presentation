@@ -220,6 +220,13 @@
     // 한능검 기출 풀기는 혼자 연습 전용
     el('subjectHanneungBtn').hidden = m !== 'solo';
     showStep(3);
+    // 과목을 고르는 동안 다음 페이지를 미리 받아 둔다
+    const page = m === 'join' ? 'play.html' : 'solo.html';
+    ['world', 'korea'].forEach(sub => {
+      const href = sub + '/' + page;
+      if(document.querySelector(`link[rel="prefetch"][href="${href}"]`)) return;
+      const l = document.createElement('link'); l.rel = 'prefetch'; l.href = href; document.head.appendChild(l);
+    });
   }
   el('modeJoinBtn').onclick = () => goStep3('join');
   el('modeSoloBtn').onclick = () => goStep3('solo');

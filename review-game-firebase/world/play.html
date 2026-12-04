@@ -2,6 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<link rel="preconnect" href="https://history-review-game-default-rtdb.asia-southeast1.firebasedatabase.app">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>세계사 탑 오르기</title>
 <style>
@@ -458,7 +460,7 @@
     <div class="waiting">
       <div class="big pulse">🕐</div>
       <div id="waitName" style="font-weight:700; margin-bottom:4px; font-size:1.1rem;"></div>
-      <div class="sub">선생님이 게임을 시작하기를 기다리는 중...</div>
+      <div class="sub" id="waitSub">선생님이 게임을 시작하기를 기다리는 중...</div>
       <div class="wait-notice" style="margin:12px auto 14px; max-width:340px; padding:10px 14px; border:1px solid var(--gold); border-radius:10px; background:#fff8e1; font-size:.9rem; line-height:1.6; color:var(--ink);">
         ⚠️ <b>선생님과 함께하는 수업시간이 아니면<br>게임을 시작할 수 없어요.</b><br>
         혼자 복습하려면 아래<br><b>혼자 연습하기</b> 버튼을 누르세요.
@@ -1591,7 +1593,10 @@ function stopRoundEffects(){
 
 let listening = false;       // 방 전체 구독·타이머는 한 번만 건다 (내보내졌다가 다시 참여해도 중복되지 않게)
 let myNodeUnsubs = [];       // 내 id에 묶인 구독 — 다시 참여하면 새 id로 갈아 끼운다
+const WAIT_SUB_TEXT = '선생님이 게임을 시작하기를 기다리는 중...';
 function startListening(){
+  el('waitName').textContent = playerName + '님';
+  el('waitSub').textContent = WAIT_SUB_TEXT;
   showView('waitingView');
   titles.bindButton(el('titlesBtnWait'));
   el('soloBtnWait').onclick = () => { location.href = 'solo.html'; };
@@ -2916,7 +2921,11 @@ async function tryAutoJoin(){
     showView('joinView');
     return;
   }
-  join(playerName).catch(()=>{ joinedAlready = false; showView('joinView'); });
+  // 서버 응답을 기다리는 동안 빈 화면이 보이지 않게 대기 화면을 먼저 띄운다 (실패하면 아래에서 참여 화면으로 되돌림)
+  el('waitName').textContent = playerName + '님';
+  el('waitSub').textContent = '수업에 연결하는 중...';
+  showView('waitingView');
+  join(playerName).catch(()=>{ joinedAlready = false; el('waitSub').textContent = WAIT_SUB_TEXT; showView('joinView'); });
 }
 tryAutoJoin();
 
