@@ -2189,7 +2189,7 @@ export function mountPets(deps, opts){
         const x = T[pid], pl = PLACE_BY[x.place] || { e: '🗺️', n: '어딘가' }, nm = petName(pid, now);
         const left = x.until - now, total = Math.max(1, x.until - (x.at || x.until - R.short.ms));
         s += left > 0
-          ? `<div class="pt-explore"><div>${pl.e} <b>${escapeHtml(nm)}</b>${josa(nm, '이', '가').slice(nm.length)} <b>${escapeHtml(pl.n)}</b> 탐험 중… <b>${fmtLeft(left)}</b> 뒤 돌아와요</div><div class="pt-bar"><span></span><i><b class="exp" style="width:${Math.min(100, (1 - left / total) * 100)}%"></b></i><span></span></div></div>`
+          ? `<div class="pt-explore"><div>${pl.e} <b>${escapeHtml(nm)}</b>${josa(nm, '이', '가').slice(nm.length)} <b>${escapeHtml(pl.n)}</b> 탐험 중… <b>${fmtLeft(left)}</b> 뒤 돌아와요</div><div class="pt-bar"><span></span><i><b class="exp" style="width:${Math.min(100, (1 - left / total) * 100)}%"></b></i><span></span></div><div class="pt-acts"><button type="button" class="pt-act" data-xcancel="${pid}">↩️ 탐험 취소하기</button></div></div>`
           : `<div class="pt-explore done">${pl.e} <b>${escapeHtml(nm)}</b>${josa(nm, '이', '가').slice(nm.length)} ${escapeHtml(pl.n)}에서 돌아왔어요! <button type="button" class="pt-act gold" data-xclaim="${pid}">🎁 가져온 선물 받기</button></div>`;
       });
       if(awayN) s += `<div class="pt-note">탐험 중인 펫은 돌보기·산책을 할 수 없어요 (다른 펫은 괜찮아요)</div>`;
@@ -2945,6 +2945,17 @@ export function mountPets(deps, opts){
       }
       return;
     }
+    if(kind === 'xcancel'){
+      // 탐험 중인 펫을 바로 불러온다 — 선물은 받지 못하고, 떠날 때 줄어든 체력·배부름도 그대로다
+      const res = await tx((cur, now) => {
+        const x = tripsOf(cur)[id];
+        if(!x || x.until <= now) return;   // 없거나 이미 돌아왔으면(선물 받기로) 취소하지 않음
+        endTrip(cur, id);
+        return cur;
+      });
+      if(res && res.committed){ lastFind = null; const nm = petName(id); toast(`↩️ ${josa(nm, '이', '가')} 탐험을 취소하고 돌아왔어요`, '선물은 받지 못했어요'); sync(true); render(); }
+      return;
+    }
     if(kind === 'xgo'){
       const R = PET_RULES.explore;
       const [place, lg, pid] = String(id).split(':');
@@ -3177,6 +3188,10 @@ export function mountPets(deps, opts){
       if(b.dataset.qrexp){ const k = b.dataset.qrexp; if(qrExp.has(k)) qrExp.delete(k); else qrExp.add(k); render(); return; }
       if(b.dataset.xgo){ act('xgo', b.dataset.xgo); return; }
       if(b.dataset.xclaim){ act('xclaim', b.dataset.xclaim); return; }
+      if(b.dataset.xcancel){
+        if(!confirm('탐험을 취소할까요?\n\n• 가져올 선물(유물·코인)을 받지 못해요\n• 떠날 때 줄어든 체력·배부름은 돌아오지 않아요')) return;
+        act('xcancel', b.dataset.xcancel); return;
+      }
       if(b.dataset.xsel){ xSel = b.dataset.xsel; render(); return; }
       if(b.dataset.xok){ lastFind = null; render(); return; }
       if(b.dataset.mini){ startMini(); return; }
