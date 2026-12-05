@@ -97,14 +97,15 @@
       ".read": true,
       "$classKey": {
         "$name": {
-          ".write": true
+          ".write": "root.child('roster').child($classKey).child($name).exists()"
         }
       }
     },
     "giftMail": {
       ".read": true,
       "$id": {
-        ".write": true
+        ".write": true,
+        ".validate": "!newData.exists() || data.exists() || (newData.hasChildren(['fn','fc','tn','tc','a','st']) && root.child('roster').child(newData.child('fc').val()).child(newData.child('fn').val()).exists() && root.child('roster').child(newData.child('tc').val()).child(newData.child('tn').val()).exists())"
       }
     },
     "titles": {

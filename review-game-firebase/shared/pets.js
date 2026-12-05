@@ -3351,8 +3351,27 @@ export function mountPets(deps, opts){
   function close(){ closeMini(); clearInterval(tickTimer); tickTimer = null; sceneCv = null; friendCv = null; friendSel = null; friends = null; friendCls = null; giftOpen = false; mailOpen = false; giftTo = null; giftCls = null; giftList = null; shopPrev = null; prevCv = null; if(overlay){ overlay.remove(); overlay = null; } }
   document.addEventListener('keydown', (e) => { if(e.key !== 'Escape') return; if(miniBox){ closeMini(); return; } if(overlay) close(); });
 
+  // 명단에 없는 이름은 펫 계정(환영 코인 포함)을 만들 수 없게 학생 명단(roster/<학년-반>)을 먼저 확인한다.
+  // 명단을 한 명도 등록하지 않은 반과 조회 실패는 기존처럼 통과시킨다.
+  let idTok = 0;
+  const rosterOk = new Set();
   const api = {
     setIdentity(cls, name){
+      name = String(name || '').trim().slice(0, 20); cls = cls ? String(cls) : cls;
+      if(ident && cls && name && ident.cls === cls && ident.name === name) return;
+      const tok = ++idTok;
+      if(!(cls && name) || rosterOk.has(cls + '/' + name)){ api.setIdentityNow(cls, name); return; }
+      get(ref(db, 'roster/' + cls)).then((sn) => {
+        const r = sn.val();
+        return !(r && Object.keys(r).length > 0 && !r[name]);
+      }, () => true).then((ok) => {
+        if(tok !== idTok) return;
+        if(ok){ rosterOk.add(cls + '/' + name); api.setIdentityNow(cls, name); return; }
+        api.setIdentityNow(null, '');
+        toast('명단에 없는 이름이에요', '학년·반·이름을 정확히 입력했는지 확인하세요');
+      });
+    },
+    setIdentityNow(cls, name){
       name = String(name || '').trim().slice(0, 20);
       if(ident && cls && name && ident.cls === String(cls) && ident.name === name) return;
       if(unsub){ unsub(); unsub = null; }
