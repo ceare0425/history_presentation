@@ -1278,6 +1278,8 @@ export function moodOf(c, now){
 }
 export const MOOD_LABEL = { happy: '😊 신남', normal: '🙂 보통', hungry: '🍙 배고픔', tired: '😪 지침', sad: '😞 심심함', sleep: '💤 자는 중',
   walk: '🦮 산책 중', sick: '🤒 아픔', dirty: '💩 지저분함', explore: '🗺️ 탐험 중' };
+// 펫 이름 칩에 붙는 상태 이모티콘 (신남=하트, 지저분=똥, 아픔=주사 …). 보통 상태는 표시하지 않는다.
+const MOOD_EMOJI = { happy: '❤️', dirty: '💩', sick: '💉', hungry: '🍙', tired: '😪', sad: '😞', sleep: '💤', walk: '🦮', explore: '🗺️' };
 function storeCare(c, now){
   return { stage: c.stage, exp: Math.round(c.exp), food: Math.round(c.food * 10) / 10, fun: Math.round(c.fun * 10) / 10,
            energy: Math.round(c.energy * 10) / 10, t: now, sleepUntil: c.sleepUntil || null, at: c.at,
@@ -2631,11 +2633,7 @@ export function mountPets(deps, opts){
     if(!mine.length) g += '<div class="pt-note">아직 펫이 없어요. 상점에서 펫을 데려오면 여기에 나와요!</div>';
     mine.forEach(id => {
       const inf = PET_INFO[id], ab = petAbility(id, 0);
-      const cs = careNow(data.owned[id], now), mood = isAway(id, now) ? 'explore' : moodOf(cs, now);
-      const num = (v) => Math.round(v);
-      const lowCls = (v) => v < 25 ? ' style="color:#e5484d;font-weight:800"' : '';
-      const stat = `<div class="pt-note" style="margin:2px 0 4px"><b>${MOOD_LABEL[mood]}</b> · <span${lowCls(cs.food)}>🍙 배부름 ${num(cs.food)}</span> · <span${lowCls(cs.fun)}>😊 기분 ${num(cs.fun)}</span> · <span${lowCls(cs.energy)}>⚡ 체력 ${num(cs.energy)}</span> · <span${cs.poop >= 2 ? ' style="color:#e5484d;font-weight:800"' : ''}>💩 똥 ${cs.poop}/${R.sickPoop}</span></div>`;
-      g += `<div class="pt-card ${inf.rare ? 'rare' : ''}"><div class="pt-card-top"><b>${escapeHtml(inf.name)}</b>${inf.rare ? '<span class="pt-rare">희귀</span>' : ''}</div>${stat}
+      g += `<div class="pt-card ${inf.rare ? 'rare' : ''}"><div class="pt-card-top"><b>${escapeHtml(inf.name)}</b>${inf.rare ? '<span class="pt-rare">희귀</span>' : ''}</div>
         <div class="pt-evo" data-slot="evo-${id}"></div>
         <div class="pt-lore">${escapeHtml(inf.lore)}</div>${ab ? `<div class="pt-skill">${ab.icon} <b>${escapeHtml(ab.name)}</b> ${escapeHtml(ab.text)}<small>아이템전 능력 · 진화하면 ${escapeHtml(abilityLadder(id))}</small></div>` : ''}${data.active === id ? '<span class="pt-note">✔ 지금 데려가는 중</span>' : (isAway(id, now) ? `<button type="button" class="pt-act go" disabled title="탐험에서 돌아오면 데려갈 수 있어요">🗺️ 탐험 중</button>` : `<button type="button" class="pt-act go" data-own="${id}">🐾 데려가기</button>`)}</div>`;
     });
@@ -2698,7 +2696,14 @@ export function mountPets(deps, opts){
         : c.fun < 25 ? '😞 심심해요. 산책을 가거나 같이 문제를 풀어요' : '';
       const hint = c.stage < 2 && !ready ? (c.exp >= (nextNeed || 0) && c.stage === 1 ? '😊 신남 상태가 되면 진화할 수 있어요 (배부름·기분·체력 60 이상, 똥 없음, 안 아픔)' : `데려가서 문제를 ${nextNeed - c.exp}개 더 맞히면 진화할 수 있어요`) : '';
       h += wishHtml(info, now);
-      h += `<div class="pt-sec"><h4>🐾 데려가는 펫</h4><div class="pt-mine"><div class="pt-big" data-slot="big"></div><div class="pt-mine-info">
+      // 펫이 둘 이상이면 이름만 눌러서 바로 돌볼 펫을 바꿀 수 있다 (탐험 중인 펫은 못 고름)
+      const myPets = PET_ORDER.filter(id => owned[id]);
+      const pickRow = myPets.length > 1 ? `<div class="pt-tabs">${myPets.map(id => {
+        const away = isAway(id, now), cs = careNow(owned[id], now), nm = PET_INFO[id].names[cs.stage];
+        const em = MOOD_EMOJI[away ? 'explore' : moodOf(cs, now)];   // 상태 이모티콘 하나 (보통이면 없음)
+        return `<button type="button" class="pt-tab ${id === info.id ? 'on' : ''}" ${id === info.id ? '' : away ? 'disabled' : `data-own="${id}"`}>${escapeHtml(nm)}${em ? ' ' + em : ''}</button>`;
+      }).join('')}</div>` : '';
+      h += `<div class="pt-sec"><h4>🐾 데려가는 펫</h4>${pickRow}<div class="pt-mine"><div class="pt-big" data-slot="big"></div><div class="pt-mine-info">
         <div class="pt-mine-name">${escapeHtml(inf.names[c.stage])}<small>${c.stage + 1}단계 · ${MOOD_LABEL[info.m]}</small></div>
         ${bar('🍙 배부름', c.food)}${bar('😊 기분', c.fun)}${bar('⚡ 체력', c.energy)}
         <div class="pt-bar"><span style="text-align:left">💩 똥</span><span class="pt-poops">${c.poop ? '💩'.repeat(c.poop) : '깨끗해요 ✨'}</span><span></span></div>
