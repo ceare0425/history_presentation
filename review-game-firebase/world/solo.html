@@ -383,7 +383,7 @@
     <div class="inner">
       <p class="sub">원하는 범위를 골라서 언제든 혼자 연습할 수 있어요. 문제는 선생님만 추가/수정할 수 있습니다.</p>
       <button type="button" id="recordTeaser" class="record-teaser hidden"></button>
-      <button type="button" id="identitySummary" class="record-teaser hidden"></button>
+      <button type="button" id="identitySummary" class="record-teaser hidden" disabled></button>
       <div id="identityFields">
         <label>학년</label>
         <div class="toggle-row" id="gradeRow">
@@ -748,13 +748,13 @@ function refreshIdentitySummary(){
     el('identityFields').classList.add('hidden');
     el('identitySummary').classList.remove('hidden');
     el('identitySummary').innerHTML =
-      `<span class="rt-item">🎓 ${escapeHtml(selectedGrade)}학년 ${escapeHtml(selectedClass)}반 · ${escapeHtml(nm)}</span><span class="rt-more">변경 ▸</span>`;
+      `<span class="rt-item">🎓 ${escapeHtml(selectedGrade)}학년 ${escapeHtml(selectedClass)}반 · ${escapeHtml(nm)}</span>`;
   } else {
     showIdentityFields();
     el('identitySummary').classList.add('hidden');
   }
 }
-el('identitySummary').onclick = showIdentityFields;
+el('identitySummary').disabled = true;   // 입장 때 확인한 학년·반·이름은 여기서 바꿀 수 없다(바꾸려면 처음 화면에서 다시 입장)
 refreshIdentitySummary();
 
 function updatePoolCountInfo(){
