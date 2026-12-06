@@ -2635,7 +2635,7 @@ export function mountPets(deps, opts){
       const inf = PET_INFO[id], ab = petAbility(id, 0);
       g += `<div class="pt-card ${inf.rare ? 'rare' : ''}"><div class="pt-card-top"><b>${escapeHtml(inf.name)}</b>${inf.rare ? '<span class="pt-rare">희귀</span>' : ''}</div>
         <div class="pt-evo" data-slot="evo-${id}"></div>
-        <div class="pt-lore">${escapeHtml(inf.lore)}</div>${ab ? `<div class="pt-skill">${ab.icon} <b>${escapeHtml(ab.name)}</b> ${escapeHtml(ab.text)}<small>아이템전 능력 · 진화하면 ${escapeHtml(abilityLadder(id))}</small></div>` : ''}${data.active === id ? '<span class="pt-note">✔ 지금 데려가는 중</span>' : (isAway(id, now) ? `<button type="button" class="pt-act go" disabled title="탐험에서 돌아오면 데려갈 수 있어요">🗺️ 탐험 중</button>` : `<button type="button" class="pt-act go" data-own="${id}">🐾 데려가기</button>`)}</div>`;
+        <div class="pt-lore">${escapeHtml(inf.lore)}</div>${ab ? `<div class="pt-skill">${ab.icon} <b>${escapeHtml(ab.name)}</b> ${escapeHtml(ab.text)}<small>아이템전 능력 · 진화하면 ${escapeHtml(abilityLadder(id))}</small></div>` : ''}</div>`;
     });
     return g + '</div></div>';
   }
