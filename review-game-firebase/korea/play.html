@@ -218,6 +218,9 @@
   }
 
   .ended{ text-align:center; }
+  .duel-only{ display:none; }
+  body.duel .duel-only{ display:block; }
+  body.duel #soloBtnWait, body.duel #titlesBtnWait, body.duel #backBtnWait, body.duel .pet-choice-wait, body.duel .wait-notice, body.duel #titlesBtnEnd, body.duel #chatBtn{ display:none !important; }
   .ended .big{ font-size:3.4rem; font-weight:800; color:var(--sky1); margin:6px 0; }
   /* 보스 레이드: 탑 오르기 층수·등수 대신 레이드 결과를 크게 */
   body.raid-on .floor-badge, body.raid-on .rank-badge{ display:none !important; }
@@ -465,6 +468,7 @@
         ⚠️ <b>선생님과 함께하는 수업시간이 아니면<br>게임을 시작할 수 없어요.</b><br>
         혼자 복습하려면 아래<br><b>혼자 연습하기</b> 버튼을 누르세요.
       </div>
+      <button type="button" class="duel-only" id="duelBackWait" style="margin:0 auto 12px;">‹ 대결 나가기</button>
       <button type="button" id="soloBtnWait" style="margin:0 0 12px;">🧗 혼자 연습하기</button>
       <button type="button" id="titlesBtnWait">🏅 칭호 도감</button>
       <div class="pet-choice-wait">
@@ -551,6 +555,7 @@
       <div class="sub" id="finalStat"></div>
       <div class="rival-result" id="rivalResult"></div>
       <div class="rival-result hidden" id="raidResult"></div>
+      <button type="button" class="duel-only" id="duelBackEnd" style="margin:12px auto 0;">🧗 혼자 연습으로 돌아가기</button>
       <button type="button" id="titlesBtnEnd">🏅 칭호 도감</button>
       <div class="pet-choice-wait">
         <button type="button" id="petShopBtnEnd" class="pet-shop-btn">🏪 상점</button>
@@ -582,7 +587,7 @@
 <script type="module">
 import {
   roomRef, ref, db, onValue, onChildAdded, onChildChanged, get, set, update, push, runTransaction, onDisconnect, serverNow, escapeHtml, chatRef,
-  OFFLINE_MARK, isOffline, sweepOfflinePlayers, autoResetIfStale, watchForUpdate,
+  presenceRef, OFFLINE_MARK, isOffline, sweepOfflinePlayers, autoResetIfStale, watchForUpdate,
   isCorrect, computeGain, fmtTime, shuffle, pickAvatarEmoji, rankedPlayers,
   recencyWeightFn, weightedQueue,
   teamInfo, teamStandings, activeBonus,
@@ -591,7 +596,12 @@ import {
 import { mountTitles } from '../shared/titles.js?v=20261130c';
 import { mountPets } from '../shared/pets.js?v=20261206a';
 
-const ROOM = 'korea';
+const BASE_ROOM = 'korea';
+// ⚔️ 1:1 대결: solo.html에서 만든 임시 방(duel_<id>)으로 들어온다. 문제는 원래 과목 방에서 가져오고, 기록(칭호·코인·수업 로그)은 쌓지 않는다.
+const DUEL_ID = (()=>{ const v = new URLSearchParams(location.search).get('duel') || ''; return /^[A-Za-z0-9_-]{4,40}$/.test(v) ? v : ''; })();
+const DUEL_ROLE = new URLSearchParams(location.search).get('role') === 'b' ? 'B' : 'A';
+const ROOM = DUEL_ID ? 'duel_' + DUEL_ID : BASE_ROOM;
+if(DUEL_ID) document.body.classList.add('duel');
 const STORAGE_ID_KEY = 'rg_fb_' + ROOM + '_player_id';
 // student.html(학생용 시작 화면)·solo.html과 공유하는 학년·반·이름 — 과목과 무관한 값이라
 // 최상위 roster/<학년-반>과도 그대로 맞춰 쓸 수 있다.
@@ -599,7 +609,7 @@ const SHARED_GRADE_KEY = 'rg_fb_grade';
 const SHARED_CLASS_KEY = 'rg_fb_class';
 const SHARED_NAME_KEY = 'rg_fb_name';
 
-let playerId = localStorage.getItem(STORAGE_ID_KEY) || '';
+let playerId = DUEL_ID ? DUEL_ROLE : (localStorage.getItem(STORAGE_ID_KEY) || '');
 let selectedGrade = localStorage.getItem(SHARED_GRADE_KEY) || null;
 let selectedClass = localStorage.getItem(SHARED_CLASS_KEY) || null;
 let playerName = localStorage.getItem(SHARED_NAME_KEY) || '';
@@ -618,7 +628,7 @@ async function checkRosterAllowed(cls, name){
 let questionsObj = {};
 // 🏅 칭호 수집 (shared/titles.js) — 대표 칭호는 players/<id>/title로 올려 전광판 이름 위에 띄운다
 const titles = mountTitles({ db, ref, get, update, onValue, runTransaction, serverNow, escapeHtml }, {
-  room: ROOM,
+  room: BASE_ROOM,
   getQuestions: () => questionsObj,
   onRep: (info) => { if(playerId) update(roomRef(ROOM, 'players', playerId), { title: info }).catch(()=>{}); }
 });
@@ -1105,8 +1115,8 @@ async function submitAnswerCore(){
   const wasRetry = currentIsRetry;
   const elapsed = (serverNow() - currentStartedAt) / 1000;
   const correct = isCorrect(text, q.answers);
-  titles.recordAnswer(answeredQid, correct);
-  pets.recordAnswer(correct);   // 🐾 코인 +1 · 펫 경험치
+  if(!DUEL_ID) titles.recordAnswer(answeredQid, correct);   // 대결은 칭호 기록에 반영하지 않는다
+  pets.recordAnswer(correct);   // 🐾 코인 +1 · 펫 경험치 (대결에서도 정답마다 적립)   // 🐾 코인 +1 · 펫 경험치
   if(raidOn()) push(roomRef(ROOM, 'raid_hits'), { pid: playerId, ok: correct, sec: Math.round(elapsed * 10) / 10, at: serverNow() }).catch(()=>{});   // 보스 레이드: 전광판의 보스에게 공격/반격
   myUndoAvailable = false;   // 새 답을 제출하면 직전 오답 '되돌리기' 기회는 사라짐
 
@@ -1260,7 +1270,7 @@ async function submitAnswerCore(){
   el('streakVal').textContent = p.streak >= 2 ? `🔥 ${p.streak}연속 정답!` : '';
   if(p.floor > lastFloor) popFloorBadge();
   lastFloor = p.floor;
-  if((p.streak||0) >= 20) titles.unlockHidden('flawless');   // 숨은 칭호 '무결점' (20연속 정답)
+  if(!DUEL_ID && (p.streak||0) >= 20) titles.unlockHidden('flawless');   // 숨은 칭호 '무결점' (20연속 정답)
   flashFeedback(correct, q.answers[0], gain, bonusApplied, wasRetry);
   playCharacterReaction(correct);
   renderItemBar();
@@ -1320,6 +1330,7 @@ document.addEventListener('keydown', e=>{
 // solo_log(혼자 연습)와 같은 구조로 남겨 관리자 화면의 "문제별 오답률 분석"에서 함께 집계된다.
 // 라운드마다 players 노드가 초기화되므로, 이렇게 별도 로그로 남겨야 수업 게임 기록이 누적된다.
 async function syncClassLog(me){
+  if(DUEL_ID) return;   // 대결은 수업 기록에 남기지 않는다
   if(classLogWritten) return;
   if((me.correct||0) + (me.wrong||0) === 0) return; // 한 문제도 안 푼 학생은 기록하지 않음
   classLogWritten = true;
@@ -1340,6 +1351,96 @@ async function syncClassLog(me){
     });
   }catch(_e){ /* 기록 실패해도 게임에는 지장 없음 */ }
 }
+
+// ── ⚔️ 1:1 대결 ──
+// 대결 중인 학생도 관리자 '온라인 연습 학생'에 뜨도록 접속 표시(duel:true)를 남긴다. 라운드가 끝나면 지운다.
+let duelPresRef = null, duelPresTimer = null;
+function startDuelPresence(){
+  if(!DUEL_ID || duelPresRef) return;
+  const cls = classKey();
+  if(!cls || !playerName) return;
+  const pRef = duelPresRef = presenceRef(BASE_ROOM, cls, playerName);
+  const since = Date.now();
+  const put = () => {
+    if(roundEnded()){ stopDuelPresence(); return; }
+    set(pRef, { since, beat: Date.now(), duel: true }).catch(()=>{});
+  };
+  onValue(ref(db, '.info/connected'), (snap) => { if(snap.val() === true && duelPresRef === pRef){ onDisconnect(pRef).remove(); put(); } });
+  duelPresTimer = setInterval(put, 20000);
+  window.addEventListener('pagehide', stopDuelPresence);
+}
+function stopDuelPresence(){
+  if(duelPresTimer){ clearInterval(duelPresTimer); duelPresTimer = null; }
+  if(duelPresRef){ const r = duelPresRef; duelPresRef = null; onDisconnect(r).cancel().catch(()=>{}); set(r, null).catch(()=>{}); }
+}
+// 상대가 라운드 도중에 나갔는지 (연결이 끊긴 시각이 종료보다 1초 넘게 앞서면 중단으로 본다)
+function rivalLeftEarly(rival){
+  return !!(rival && rival.offlineAt && roundState.end_time && rival.offlineAt < roundState.end_time - 1000);
+}
+// 두 사람(A·B)이 모두 들어오면 둘 중 먼저 본 쪽이 라운드를 시작한다 (트랜잭션이라 한 번만 시작됨).
+// 라운드 설정(문제·시간·아이템 모드·라이벌 짝)은 solo.html이 대결 시작 때 미리 써 둔다.
+let duelStarting = false;
+function tryStartDuel(){
+  if(!DUEL_ID || duelStarting || roundState.status !== 'idle') return;
+  const a = allPlayers.find(p => p.id === 'A'), b = allPlayers.find(p => p.id === 'B');
+  if(!a || !b || a.offlineAt || b.offlineAt) return;
+  duelStarting = true;
+  runTransaction(roomRef(ROOM, 'round'), (cur) => {
+    if(cur === null) return cur;
+    if(cur.status !== 'idle' || !cur.duration_sec) return undefined;
+    const now = serverNow();
+    return { ...cur, status: 'running', token: now, end_time: now + cur.duration_sec * 1000 };
+  }).catch(()=>{}).finally(()=>{ duelStarting = false; });
+}
+// 승·무·패는 대결 전용 기록(duelStats)에만 남기고 칭호·코인에는 반영하지 않는다. 같은 판은 한 번만 센다.
+// 대결 도중에 화면을 닫거나 나가면 지금까지의 기록을 '대결 중단'으로 남긴다 (종료 화면이 뜨기 전에 나간 경우)
+window.addEventListener('pagehide', () => {
+  if(!DUEL_ID || roundState.status !== 'running' || roundEnded()) return;
+  const me = allPlayers.find(p => p.id === playerId);
+  if(me) logDuelAsPractice(me, null, true);
+});
+async function recordDuelResult(me, rival){
+  if(!rival) return;
+  const key = 'rg_fb_duel_counted_' + DUEL_ID;
+  try{ if(localStorage.getItem(key)) return; localStorage.setItem(key, '1'); }catch(_e){}
+  const mf = me.floor||0, rf = rival.floor||0;
+  const k = mf > rf ? 'w' : mf < rf ? 'l' : 'd';
+  try{
+    await runTransaction(ref(db, 'duelStats/' + classKey() + '/' + playerName), (cur) => {
+      const c = cur || { w: 0, l: 0, d: 0 };
+      c[k] = (c[k] || 0) + 1;
+      return c;
+    });
+  }catch(_e){}
+}
+// 대결도 연습이므로 관리자 '연습 현황'(solo_log)에 한 줄로 남긴다 — 층수 칸에는 '⚔️ 대결 승/패/무'가 뜨고, 정답/오답·단원·문제별 기록은 일반 연습과 같이 합산된다.
+async function logDuelAsPractice(me, rival, aborted){
+  if((me.correct||0) + (me.wrong||0) === 0) return;
+  const key = 'rg_fb_duel_logged_' + DUEL_ID;
+  try{ if(localStorage.getItem(key)) return; localStorage.setItem(key, '1'); }catch(_e){}
+  const mf = me.floor||0, rf = rival ? (rival.floor||0) : 0;
+  const dur = roundState.duration_sec || null;
+  const endTs = aborted ? serverNow() : (roundState.end_time || serverNow());   // 도중에 나간 경우는 나간 시각
+  try{
+    await push(roomRef(BASE_ROOM, 'solo_log'), {
+      name: playerName, cls: classKey(), ts: endTs,
+      started_ts: dur ? (roundState.end_time || endTs) - dur * 1000 : null, end_ts: endTs, end_fix: true, ended: true,
+      duration_sec: dur, order: 'random', weight: 'even',
+      units: (roundState.units && roundState.units.length) ? roundState.units : 'all',
+      floor: mf, correct: me.correct||0, wrong: me.wrong||0, hints: 0,
+      unit_stats: Object.entries(unitStats).map(([u,x]) => ({ u, c: x.c, w: x.w })),
+      q_stats: Object.entries(qStats).map(([qid,x]) => ({ qid, c: x.c, w: x.w, last: x.last||null })),
+      wrong_items: [...wrongMap.values()].slice(-30),
+      mode: 'duel',
+      duel_result: rival ? (mf > rf ? 'w' : mf < rf ? 'l' : 'd') : null,
+      duel_opp: rival ? (rival.name || null) : null,
+      duel_items: roundState.items_mode || 'off'
+    });
+  }catch(_e){ /* 기록 실패해도 게임에는 지장 없음 */ }
+}
+document.addEventListener('click', (e)=>{
+  if(DUEL_ID && e.target && (e.target.id === 'duelBackWait' || e.target.id === 'duelBackEnd')) location.href = 'solo.html';
+});
 
 async function showEndedView(){
   const snap = await get(roomRef(ROOM, 'players'));
@@ -1375,10 +1476,10 @@ async function showEndedView(){
   }
 
   // 🐾 등수 보너스 코인 (개인전 1·2·3등, 팀전 1등 팀) — 같은 라운드는 한 번만
-  if(rank && !roundState.raid_mode && (me.correct||0) > 0) pets.classBonus(roundState.token, rank, !!(roundState.team_mode && me.team));
+  if(!DUEL_ID && rank && !roundState.raid_mode && (me.correct||0) > 0) pets.classBonus(roundState.token, rank, !!(roundState.team_mode && me.team));
 
   // 🏅 숨은 칭호: 극장골(마지막 10초 안에 1등으로 올라서서 우승) · 불굴의 의지(방해 10번 이상 맞고도 1등)
-  if(!roundState.team_mode && !roundState.raid_mode && rank === 1 && (me.floor||0) > 0){
+  if(!DUEL_ID && !roundState.team_mode && !roundState.raid_mode && rank === 1 && (me.floor||0) > 0){
     if(lastNotFirstAt && roundState.end_time && lastNotFirstAt >= roundState.end_time - 10000) titles.unlockHidden('buzzer');
     if(roundHits >= 10) titles.unlockHidden('indomitable');
   }
@@ -1395,6 +1496,11 @@ async function showEndedView(){
       : `⚔️ 라이벌 ${nm} 님과 무승부! (${mf}층 vs ${rf}층)`;
   } else {
     rv.textContent = '';
+  }
+  if(DUEL_ID){
+    const duelOpp = (rival && !rivalLeftEarly(rival)) ? rival : null;   // 상대가 도중에 나갔으면 승패 없이 '대결 중단'
+    if(!duelOpp) rv.textContent = '⚔️ 상대가 나가서 대결이 중단됐어요';
+    recordDuelResult(me, duelOpp); logDuelAsPractice(me, duelOpp);
   }
   renderRaidResult();
   showView('endedView');
@@ -1593,7 +1699,7 @@ function stopRoundEffects(){
 
 let listening = false;       // 방 전체 구독·타이머는 한 번만 건다 (내보내졌다가 다시 참여해도 중복되지 않게)
 let myNodeUnsubs = [];       // 내 id에 묶인 구독 — 다시 참여하면 새 id로 갈아 끼운다
-const WAIT_SUB_TEXT = '선생님이 게임을 시작하기를 기다리는 중...';
+const WAIT_SUB_TEXT = DUEL_ID ? '⚔️ 상대가 들어오면 바로 시작해요...' : '선생님이 게임을 시작하기를 기다리는 중...';
 function startListening(){
   el('waitName').textContent = playerName + '님';
   el('waitSub').textContent = WAIT_SUB_TEXT;
@@ -1629,7 +1735,7 @@ function startListening(){
   if(listening){ listenMyNode(); return; }
   listening = true;
 
-  onValue(roomRef(ROOM, 'questions'), (snap)=>{
+  onValue(roomRef(BASE_ROOM, 'questions'), (snap)=>{
     questionsObj = snap.val() || {};
     titles.refresh();
   });
@@ -1679,6 +1785,7 @@ function startListening(){
     checkMyOvertake();
     updateRankBadge();
     updateRivalLine();
+    tryStartDuel();
   });
   onValue(roomRef(ROOM, 'item_events'), (snap)=>{
     lastItemEvents = snap.val() || {};
@@ -2715,7 +2822,7 @@ function startChat(){
   stopChat();
   const myPath = chatPath = { cls, name: playerName };
   el('msgOpenBtn').classList.remove('hidden');
-  const cRef = chatRef(ROOM, cls, playerName);
+  const cRef = chatRef(BASE_ROOM, cls, playerName);
   chatSeenKeys = new Set();
   chatMsgs = {};
   get(cRef).then(snap => {
@@ -2736,7 +2843,7 @@ function startChat(){
       if(!m) return;
       chatMsgs[ms.key] = m;
       if(m.from === 'admin'){
-        if(chatPanelOpen) update(ref(db, `messages/${ROOM}/${cls}/${myPath.name}/${ms.key}`), { read: true }).catch(()=>{});
+        if(chatPanelOpen) update(ref(db, `messages/${BASE_ROOM}/${cls}/${myPath.name}/${ms.key}`), { read: true }).catch(()=>{});
         else { pendingAdminMsgKeys.push(ms.key); updateMsgBadge(); }
       }
       if(chatPanelOpen) renderChatPanel();
@@ -2786,7 +2893,7 @@ el('msgOpenBtn').onclick = () => {
   el('chatPanel').classList.remove('hidden');
   pendingAdminMsgKeys.forEach(key => {
     if(chatMsgs[key]) chatMsgs[key] = { ...chatMsgs[key], read: true };
-    update(ref(db, `messages/${ROOM}/${chatPath.cls}/${chatPath.name}/${key}`), { read: true }).catch(()=>{});
+    update(ref(db, `messages/${BASE_ROOM}/${chatPath.cls}/${chatPath.name}/${key}`), { read: true }).catch(()=>{});
   });
   pendingAdminMsgKeys = [];
   updateMsgBadge();
@@ -2807,7 +2914,7 @@ el('chatInput').addEventListener('keydown', (e) => {
 function sendChatMsg(){
   const text = el('chatInput').value.trim();
   if(!text || !chatPath) return;
-  const newRef = push(chatRef(ROOM, chatPath.cls, chatPath.name));
+  const newRef = push(chatRef(BASE_ROOM, chatPath.cls, chatPath.name));
   const msgObj = { from:'student', text: text.slice(0,300), ts: Date.now(), read:false };
   if(chatSeenKeys) chatSeenKeys.add(newRef.key);
   chatMsgs[newRef.key] = msgObj;
@@ -2883,7 +2990,7 @@ async function join(name){
   joinedAlready = true;
   if(!playerId) playerId = genId();
   playerName = name;
-  localStorage.setItem(STORAGE_ID_KEY, playerId);
+  if(!DUEL_ID) localStorage.setItem(STORAGE_ID_KEY, playerId);
   localStorage.setItem(SHARED_NAME_KEY, playerName);
 
   // 지난 게임이 끝난 채 남아 있으면(종료 5분 경과 또는 접속자 없음) 초기화한 뒤 참여 — 들어오자마자 종료 화면이 뜨는 것을 막음
@@ -2903,6 +3010,7 @@ async function join(name){
     });
   }
   startChat();
+  startDuelPresence();
   registerDisconnect();   // 내보내졌다가 다시 참여하면 새 id로 다시 예약해야 함(.info/connected는 이미 연결 상태라 다시 안 불림)
   startListening();
 }

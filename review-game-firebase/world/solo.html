@@ -205,6 +205,27 @@
   .best-note{ font-size:.85rem; color:var(--gold-dark); font-weight:700; margin-bottom:1.2rem; min-height:1.2em; }
 
   .hidden{ display:none !important; }
+  /* ⚔️ 1:1 대결 */
+  #duelBtnSetup{ background:linear-gradient(180deg,#e0524d,#b8322e); color:#fff; font-weight:800; }
+  .duel-overlay{ position:fixed; inset:0; z-index:9000; background:rgba(8,16,40,.62); overflow-y:auto; -webkit-overflow-scrolling:touch; display:flex; padding:14px; }
+  .duel-overlay.hidden{ display:none !important; }
+  .duel-box{ margin:auto; width:min(460px,100%); background:#fff; color:var(--ink); border-radius:18px; padding:18px 18px 16px; box-shadow:0 18px 44px rgba(0,0,0,.4); }
+  .duel-box h2{ margin:0 0 4px; font-size:1.2rem; }
+  .duel-box .dsub{ color:var(--sub); font-size:.85rem; margin-bottom:10px; line-height:1.5; }
+  .duel-list{ display:flex; flex-direction:column; gap:6px; max-height:46dvh; overflow-y:auto; margin:8px 0 10px; }
+  .duel-item{ display:flex; align-items:center; gap:8px; padding:9px 10px; border:1px solid var(--line); border-radius:10px; background:#f7f9fd; }
+  .duel-item .dn{ font-weight:800; }
+  .duel-item .dc{ color:var(--sub); font-size:.8rem; }
+  .duel-item .dgo{ margin-left:auto; padding:6px 12px; font-size:.85rem; }
+  .duel-item.busy{ opacity:.55; }
+  .duel-item .dbusy{ margin-left:auto; font-size:.78rem; color:var(--sub); }
+  .duel-box .drow{ display:flex; gap:8px; margin-top:10px; }
+  .duel-box .drow button{ flex:1; }
+  .duel-box .dstat{ font-size:.85rem; color:var(--sub); margin-bottom:6px; }
+  .duel-box .dunits{ max-height:30dvh; overflow-y:auto; border:1px solid var(--line); border-radius:10px; padding:6px; margin-bottom:6px; }
+  .duel-box .dbig{ font-size:2.4rem; text-align:center; margin:6px 0; }
+  .duel-box .dmsg{ font-size:.9rem; font-weight:700; text-align:center; margin:6px 0; }
+
 
   /* ── '선택 범위 전부 완료' 안내 ── */
   .clear-prompt{
@@ -458,6 +479,7 @@
       </div>
       <div class="setup-msg" id="setupMsg"></div>
       <button id="startBtn">▶ 연습 시작</button>
+      <button type="button" id="duelBtnSetup">⚔️ 1:1 대결 신청</button>
       <button type="button" id="titlesBtnSetup">🏅 칭호 도감</button>
       <div class="pet-choice-wait">
         <button type="button" id="petShopBtnSetup" class="pet-shop-btn">🏪 상점</button>
@@ -588,6 +610,8 @@
   </div>
 </div>
 
+<div id="duelOverlay" class="duel-overlay hidden"><div class="duel-box" id="duelBody"></div></div>
+
 <script type="module">
 import {
   roomRef, ref, db, onValue, get, push, update, set, remove, onDisconnect, onChildAdded, onChildChanged, runTransaction, serverNow,
@@ -691,6 +715,7 @@ function showView(name){
   ['setupView','playView','endedView'].forEach(v=>{
     el(v).classList.toggle('hidden', v!==name);
   });
+  try{ onViewChanged(name); }catch(_e){}   // 대결 신청용 접속 표시 (아래쪽에서 정의됨)
 }
 
 function buildBackground(){
@@ -1828,7 +1853,7 @@ function tick(){
 function checkIdle(){
   // 채점 중(입력창 잠김)이거나 쪽지 창을 보고 있는 동안은 세지 않는다
   // (레이드에서 쓰러짐·기절로 답을 못 내는 동안도 세지 않는다 · 암기 카드는 입력창 없이 버튼으로 넘기므로 그대로 센다)
-  if(!currentQid || (sessionMode !== 'card' && el('answerInput').disabled) || chatPanelOpen || !raidCanAnswer()){ lastActiveAt = serverNow(); el('idleWarn').textContent = ''; return; }
+  if(!currentQid || (sessionMode !== 'card' && el('answerInput').disabled) || chatPanelOpen || duelModalOpen() || !raidCanAnswer()){ lastActiveAt = serverNow(); el('idleWarn').textContent = ''; return; }
   const left = IDLE_LIMIT_MS - (serverNow() - lastActiveAt);
   if(left <= 0){
     idleEnded = true;
@@ -2559,6 +2584,374 @@ el('dashBody').addEventListener('click', (ev)=>{
   showView('setupView');
   el('unitList').scrollIntoView({ block:'center', behavior:'smooth' });
 });
+
+// ── ⚔️ 1:1 대결 ──────────────────────────────────────────
+// 설정 화면에 있는 동안은 '대결 가능'으로 접속 표시(presence + lobby:true)를 남긴다. 연습을 시작하면 기존 연습 접속 표시로 바뀐다.
+// 신청·수락 상태는 duels/<id>에 두고, 수락되면 신청자가 범위·모드·시간을 정해 임시 방(rooms/duel_<id>)에 라운드를 써 둔 뒤 둘이 play.html?duel=<id>로 들어간다.
+const DUEL_INVITE_MS = 60000;      // 신청 유효 시간
+const DUEL_CONFIG_MS = 180000;     // 수락 뒤 범위를 고르는 제한 시간
+const DUEL_ONLINE_MS = 70000;      // 신호(beat)가 이보다 오래 끊긴 학생은 온라인에서 뺀다
+let curView = 'setupView';
+let lobbyRef = null, lobbyUnsub = null, lobbyTimer = null, lobbyKey = '', lobbyTicket = 0;
+let duelsObj = {}, duelsUnsub = null, duelTimer = null;
+let myDuelId = null;       // 내가 신청한 대결
+let myDuelLocal = null, myDuelSeen = false;   // 서버에 반영되기 전까지 쓸 내 신청 사본 / 서버 목록에서 한 번이라도 봤는지
+let joinedDuelId = null;   // 내가 수락한 대결
+let pickOpen = false, duelNote = '';
+let dismissedInvites = new Set();
+let duelRendered = '';
+let presenceListObj = {}, presenceListUnsub = null;
+let duelGoing = false;
+const duelUnits = new Set();
+let duelMode = 'off', duelMinutes = 3;
+
+function onViewChanged(name){ curView = name; syncLobby(); }
+function identityNow(){
+  const nm = (el('nameInput').value.trim() || '').slice(0, 20);
+  const cls = classKey();
+  return (cls && nm) ? { cls, nm } : null;
+}
+// 대결 신청을 받고 보내는 쪽(inbox)은 화면(설정·연습 중·종료)과 상관없이 학년·반·이름이 확인되면 켜 둔다.
+// '대결 가능' 접속 표시(lobby)만 설정 화면에 있을 때 남긴다. (연습 중에는 기존 연습 접속 표시가 대신 보인다)
+let inboxKey = '', inboxTicket = 0, inboxOn = false;
+async function syncInbox(){
+  const id = identityNow();
+  if(!id){ stopInbox(); return; }
+  const key = id.cls + '/' + id.nm;
+  if(key === inboxKey && inboxOn) return;
+  stopInbox();
+  inboxKey = key;
+  const ticket = ++inboxTicket;
+  const ok = await checkRosterAllowed(id.cls, id.nm);
+  if(ticket !== inboxTicket) return;
+  if(!ok){ inboxKey = ''; return; }
+  inboxOn = true;
+  duelsUnsub = onValue(ref(db, 'duels'), (snap) => { duelsObj = snap.val() || {}; cleanupMyDuels(id); renderDuel(); });
+  duelTimer = setInterval(() => { checkDuelTimeouts(); renderDuel(); }, 1500);
+}
+function stopInbox(){
+  inboxTicket++;
+  if(duelsUnsub){ duelsUnsub(); duelsUnsub = null; }
+  if(duelTimer){ clearInterval(duelTimer); duelTimer = null; }
+  if(!duelGoing) cancelMyDuels();
+  inboxOn = false; inboxKey = '';
+  myDuelId = null; joinedDuelId = null; pickOpen = false; duelNote = ''; duelRendered = '';
+  closePresenceList();
+  const ov = el('duelOverlay'); if(ov) ov.classList.add('hidden');
+}
+async function syncLobby(){
+  await syncInbox();
+  const id = (curView === 'setupView') ? identityNow() : null;
+  if(!id || !inboxOn){ stopLobbyPresence(); return; }
+  const key = id.cls + '/' + id.nm;
+  if(key === lobbyKey && lobbyRef) return;
+  stopLobbyPresence();
+  lobbyKey = key;
+  const ticket = ++lobbyTicket;
+  if(ticket !== lobbyTicket) return;
+  if(curView !== 'setupView' || presenceSessionRef){ lobbyKey = ''; return; }
+  const pRef = presenceRef(ROOM, id.cls, id.nm);
+  lobbyRef = pRef;
+  const since = Date.now();
+  const put = () => set(pRef, { since, beat: Date.now(), lobby: true }).catch(()=>{});
+  lobbyUnsub = onValue(ref(db, '.info/connected'), (snap) => {
+    if(snap.val() === true){ onDisconnect(pRef).remove(); put(); }
+  });
+  lobbyTimer = setInterval(() => {
+    if(lobbyRef !== pRef) return;
+    if(Date.now() - lastInteractionAt > 120000) return;   // 조작이 없으면 신호도 멈춘다(자리 비움)
+    put();
+  }, 20000);
+}
+function stopLobbyPresence(){
+  lobbyTicket++;
+  if(lobbyUnsub){ lobbyUnsub(); lobbyUnsub = null; }
+  if(lobbyTimer){ clearInterval(lobbyTimer); lobbyTimer = null; }
+  if(lobbyRef){ const r = lobbyRef; lobbyRef = null; onDisconnect(r).cancel().catch(()=>{}); remove(r).catch(()=>{}); }
+  lobbyKey = '';
+}
+window.addEventListener('pagehide', () => { stopInbox(); stopLobbyPresence(); });
+function duelModalOpen(){ const ov = el('duelOverlay'); return !!ov && !ov.classList.contains('hidden'); }
+
+function cancelMyDuels(){
+  [myDuelId, joinedDuelId].forEach(id => {
+    const d = id && duelsObj[id];
+    if(d && (d.st === 'pending' || d.st === 'accepted')) update(ref(db, 'duels/' + id), { st: 'canceled' }).catch(()=>{});
+  });
+}
+// 끝난 신청·오래된 대결은 신청한 쪽이 정리한다 (방 전체는 쓰기 권한이 없어 경로별로 지운다)
+function removeDuel(id){
+  const u = {};
+  u['duels/' + id] = null;
+  u['rooms/duel_' + id + '/round'] = null;
+  u['rooms/duel_' + id + '/players/A'] = null;
+  u['rooms/duel_' + id + '/players/B'] = null;
+  u['rooms/duel_' + id + '/item_events'] = null;
+  return update(ref(db), u).catch(()=>{});
+}
+function cleanupMyDuels(id){
+  const now = serverNow();
+  Object.entries(duelsObj).forEach(([did, d]) => {
+    if(!d || d.fc !== id.cls || d.fn !== id.nm) return;
+    if(did === myDuelId) return;
+    if(d.st === 'declined' || d.st === 'canceled' || now - (d.ts || 0) > 2 * 3600 * 1000) removeDuel(did);
+  });
+}
+function checkDuelTimeouts(){
+  const d = myDuelId && duelsObj[myDuelId];
+  if(!d) return;
+  const age = serverNow() - (d.ts || 0);
+  if(d.st === 'pending' && age > DUEL_INVITE_MS){
+    update(ref(db, 'duels/' + myDuelId), { st: 'canceled' }).catch(()=>{});
+    duelNote = (d.tn || '상대') + ' 님이 응답하지 않았어요.';
+  } else if(d.st === 'accepted' && age > DUEL_INVITE_MS + DUEL_CONFIG_MS){
+    update(ref(db, 'duels/' + myDuelId), { st: 'canceled' }).catch(()=>{});
+    duelNote = '시간이 지나 대결이 취소됐어요.';
+  }
+}
+
+function clsLabel(cls){ const m = String(cls).split('-'); return m.length === 2 ? `${m[0]}학년 ${m[1]}반` : cls; }
+function closePresenceList(){ if(presenceListUnsub){ presenceListUnsub(); presenceListUnsub = null; } presenceListObj = {}; }
+function openDuelPicker(){
+  pickOpen = true; duelNote = ''; duelRendered = '';
+  closePresenceList();
+  presenceListUnsub = onValue(ref(db, 'presence/' + ROOM), (snap) => { presenceListObj = snap.val() || {}; renderDuel(); });
+  renderDuel();
+}
+function closeDuelPicker(){ pickOpen = false; closePresenceList(); duelRendered = ''; renderDuel(); }
+
+function incomingInvite(id){
+  const now = serverNow();
+  return Object.entries(duelsObj).find(([did, d]) => d && d.st === 'pending' && d.tc === id.cls && d.tn === id.nm
+    && now - (d.ts || 0) < DUEL_INVITE_MS && !dismissedInvites.has(did));
+}
+function stashIdentity(){
+  try{ localStorage.setItem(STORAGE_NAME_KEY, el('nameInput').value.trim().slice(0, 20)); }catch(_e){}
+}
+function goDuel(id, role){
+  if(duelGoing) return;
+  duelGoing = true;
+  stashIdentity();
+  location.href = 'play.html?duel=' + encodeURIComponent(id) + '&role=' + role;
+}
+
+function renderDuel(){
+  const ov = el('duelOverlay'), body = el('duelBody');
+  const id = identityNow();
+  if(!id || !inboxOn){ ov.classList.add('hidden'); return; }
+  if(myDuelId && duelsObj[myDuelId]) myDuelSeen = true;
+  const mine = myDuelId ? (duelsObj[myDuelId] || (myDuelSeen ? null : myDuelLocal)) : null;
+  const joined = joinedDuelId ? duelsObj[joinedDuelId] : null;
+  let view = '', key = '';
+  if(myDuelId){
+    if(!mine || mine.st === 'canceled'){ myDuelId = null; }
+    else if(mine.st === 'declined'){ duelNote = (mine.tn || '상대') + ' 님이 대결을 거절했어요.'; removeDuel(myDuelId); myDuelId = null; }
+    else if(mine.st === 'ready'){ goDuel(myDuelId, 'a'); return; }
+    else view = mine.st === 'accepted' ? 'config' : 'waiting';
+  }
+  if(!view && joinedDuelId){
+    if(!joined || joined.st === 'canceled'){ joinedDuelId = null; duelNote = '상대가 대결을 취소했어요.'; }
+    else if(joined.st === 'ready'){ goDuel(joinedDuelId, 'b'); return; }
+    else view = 'waitConfig';
+  }
+  let inv = null;
+  if(!view){ inv = incomingInvite(id); if(inv) view = 'invite'; }
+  if(!view && pickOpen) view = 'pick';
+  if(!view && duelNote) view = 'note';
+  if(!view){ ov.classList.add('hidden'); return; }
+
+  if(view === 'pick'){
+    const now = Date.now();
+    const rows = [];
+    Object.keys(presenceListObj).forEach(cls => Object.keys(presenceListObj[cls] || {}).forEach(nm => {
+      const pv = presenceListObj[cls][nm] || {};
+      if(cls === id.cls && nm === id.nm) return;
+      if(!pv.beat || now - pv.beat > DUEL_ONLINE_MS) return;
+      rows.push({ cls, nm, lobby: !!pv.lobby, duel: !!pv.duel });
+    }));
+    rows.sort((a, b) => ((a.duel ? 2 : a.lobby ? 0 : 1) - (b.duel ? 2 : b.lobby ? 0 : 1)) || clsLabel(a.cls).localeCompare(clsLabel(b.cls), 'ko') || a.nm.localeCompare(b.nm, 'ko'));
+    key = 'pick|' + rows.map(r => r.cls + r.nm + r.lobby + r.duel).join(',');
+    if(key !== duelRendered){
+      duelRendered = key;
+      body.innerHTML = `<h2>⚔️ 1:1 대결 신청</h2>
+        <div class="dsub">지금 이 화면에 들어와 있거나 연습 중인 친구에게 신청할 수 있어요. 수락하면 범위·모드·시간을 정하고 바로 시작해요. 결과는 대결 전적에만 기록되고 칭호·코인에는 반영되지 않아요.</div>
+        <div class="dstat" id="duelStat"></div>
+        <div class="duel-list">${rows.length ? rows.map(r => `<div class="duel-item${r.duel ? ' busy' : ''}">
+            <span class="dn">${escapeHtml(r.nm)}</span><span class="dc">${escapeHtml(clsLabel(r.cls))}${r.lobby || r.duel ? '' : ' · 🧗 연습 중'}</span>
+            ${r.duel ? '<span class="dbusy">⚔️ 대결 중</span>' : `<button type="button" class="dgo" data-duel-to="${escapeHtml(r.cls)}" data-name="${escapeHtml(r.nm)}">신청</button>`}
+          </div>`).join('') : '<div class="muted" style="padding:12px 4px;">지금 온라인인 친구가 없어요. 친구가 이 화면(혼자 연습하기)을 열면 여기에 나타나요.</div>'}</div>
+        <div class="drow"><button type="button" class="secondary" data-duel="close">닫기</button></div>`;
+      loadDuelStat();
+    }
+  } else if(view === 'waiting'){
+    key = 'waiting|' + myDuelId;
+    if(key !== duelRendered){
+      duelRendered = key;
+      body.innerHTML = `<div class="dbig">⏳</div><h2 style="text-align:center">${escapeHtml(mine.tn)} 님에게 신청했어요</h2>
+        <div class="dmsg">수락을 기다리는 중… (1분 안에 답이 없으면 취소돼요)</div>
+        <div class="drow"><button type="button" class="secondary" data-duel="cancel">신청 취소</button></div>`;
+    }
+  } else if(view === 'config'){
+    key = 'config|' + myDuelId;
+    if(key !== duelRendered){
+      duelRendered = key;
+      duelUnits.clear(); selectedUnits.forEach(u => duelUnits.add(u));
+      body.innerHTML = `<h2>✅ ${escapeHtml(mine.tn)} 님이 수락했어요!</h2>
+        <div class="dsub">범위와 모드를 고르고 시작하세요. (3분 안에 시작하지 않으면 취소돼요)</div>
+        <label>모드</label>
+        <div class="toggle-row small" id="duelModeRow">
+          <button type="button" data-dmode="off">🙂 기본</button>
+          <button type="button" data-dmode="spicy">🌶️ 매운맛</button>
+          <button type="button" data-dmode="nanta">🥊 난타전</button>
+        </div>
+        <div class="dsub" id="duelModeDesc"></div>
+        <label>제한 시간 (분)</label>
+        <input type="number" id="duelMinutes" value="${duelMinutes}" min="1" max="10" step="1">
+        <label>범위</label>
+        <div class="dunits" id="duelUnitList"></div>
+        <div class="row"><button type="button" class="secondary" data-duel="all">전체 선택</button><button type="button" class="secondary" data-duel="none">전체 해제</button></div>
+        <div class="dsub" id="duelPoolInfo" style="margin-top:6px;"></div>
+        <div class="setup-msg" id="duelMsg"></div>
+        <div class="drow"><button type="button" class="secondary" data-duel="cancel">취소</button><button type="button" data-duel="start">⚔️ 대결 시작</button></div>`;
+      renderDuelConfig();
+    }
+  } else if(view === 'waitConfig'){
+    key = 'waitConfig|' + joinedDuelId;
+    if(key !== duelRendered){
+      duelRendered = key;
+      body.innerHTML = `<div class="dbig">🎯</div><h2 style="text-align:center">수락했어요!</h2>
+        <div class="dmsg">${escapeHtml(joined.fn)} 님이 범위와 모드를 고르는 중… 곧 시작돼요.</div>
+        <div class="drow"><button type="button" class="secondary" data-duel="leave">나가기</button></div>`;
+    }
+  } else if(view === 'invite'){
+    const [did, d] = inv;
+    key = 'invite|' + did;
+    if(key !== duelRendered){
+      duelRendered = key;
+      body.innerHTML = `<div class="dbig">⚔️</div><h2 style="text-align:center">${escapeHtml(d.fn)} 님이 1:1 대결을 신청했어요!</h2>
+        <div class="dsub" style="text-align:center">${escapeHtml(clsLabel(d.fc))} · 수락하면 범위와 모드는 ${escapeHtml(d.fn)} 님이 정해요.</div>
+        <div class="drow"><button type="button" class="secondary" data-duel="decline" data-did="${escapeHtml(did)}">거절</button><button type="button" data-duel="accept" data-did="${escapeHtml(did)}">수락</button></div>`;
+    }
+  } else if(view === 'note'){
+    key = 'note|' + duelNote;
+    if(key !== duelRendered){
+      duelRendered = key;
+      body.innerHTML = `<div class="dmsg" style="margin:14px 0;">${escapeHtml(duelNote)}</div><div class="drow"><button type="button" data-duel="noteok">확인</button></div>`;
+    }
+  }
+  ov.classList.remove('hidden');
+}
+
+const DUEL_MODE_DESC = {
+  off: '아이템 없이 순수하게 층수로 겨뤄요.',
+  spicy: '3연속 정답마다 아이템을 얻어요. 서로 견제하는 아이템이 나와요.',
+  nanta: '정답마다 아이템! 방해 아이템이 많이 나오는 난투전이에요.'
+};
+function renderDuelConfig(){
+  const box = el('duelUnitList');
+  if(!box) return;
+  if(allUnits.length === 0) box.innerHTML = '<div class="muted">아직 등록된 문제가 없습니다.</div>';
+  else renderUnitGroups(box, allUnits, duelUnits, ROOM, updateDuelPool);
+  el('duelModeRow').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.dmode === duelMode));
+  el('duelModeDesc').textContent = DUEL_MODE_DESC[duelMode];
+  updateDuelPool();
+}
+function updateDuelPool(){
+  const info = el('duelPoolInfo');
+  if(info) info.innerHTML = `선택한 범위 문제 <b>${poolFromQuestions(questionsObj, Array.from(duelUnits)).length}</b>개`;
+}
+async function loadDuelStat(){
+  const id = identityNow(); if(!id) return;
+  try{
+    const s = (await get(ref(db, 'duelStats/' + id.cls + '/' + id.nm))).val() || {};
+    const box = el('duelStat');
+    if(box) box.textContent = `내 대결 전적: ${s.w || 0}승 ${s.d || 0}무 ${s.l || 0}패`;
+  }catch(_e){}
+}
+
+async function startDuelFromConfig(){
+  const msg = el('duelMsg');
+  const d = duelsObj[myDuelId];
+  if(!d || d.st !== 'accepted') return;
+  const units = Array.from(duelUnits);
+  const pool = poolFromQuestions(questionsObj, units);
+  if(pool.length === 0){ msg.textContent = '선택한 범위에 문제가 없어요.'; return; }
+  const minutes = Math.max(1, Math.min(10, Math.round(parseFloat(el('duelMinutes').value) || 3)));
+  duelMinutes = minutes;
+  const id = myDuelId;
+  try{
+    await set(ref(db, 'rooms/duel_' + id + '/round'), {
+      status: 'idle', units, duration_sec: minutes * 60, token: 0, order: 'random', weight: 'even',
+      qids: pool.map(([qid]) => qid), team_mode: false, team_count: 4, bonus: [],
+      items_mode: duelMode, rival_mode: true, rivals: { A: 'B', B: 'A' }, raid_mode: false
+    });
+    await update(ref(db, 'duels/' + id), { st: 'ready', mode: duelMode, dur: minutes * 60 });
+  }catch(err){ msg.textContent = '시작하지 못했어요: ' + err.message; }
+}
+
+el('duelBody').addEventListener('click', async (e) => {
+  const mode = e.target.closest('[data-dmode]');
+  if(mode){ duelMode = mode.dataset.dmode; renderDuelConfig(); return; }
+  const to = e.target.closest('[data-duel-to]');
+  if(to){
+    const id = identityNow(); if(!id) return;
+    const newId = push(ref(db, 'duels')).key;
+    stashIdentity();
+    const rec = { fc: id.cls, fn: id.nm, tc: to.dataset.duelTo, tn: to.dataset.name, st: 'pending', ts: serverNow() };
+    myDuelId = newId; myDuelLocal = rec; myDuelSeen = false; pickOpen = false; closePresenceList(); duelRendered = '';
+    await set(ref(db, 'duels/' + newId), rec)
+      .catch(() => { myDuelId = null; duelNote = '신청하지 못했어요. 인터넷 연결을 확인해 주세요.'; });
+    renderDuel();
+    return;
+  }
+  const b = e.target.closest('[data-duel]');
+  if(!b) return;
+  const act = b.dataset.duel;
+  if(act === 'close') closeDuelPicker();
+  else if(act === 'cancel'){
+    const id = myDuelId; myDuelId = null; duelRendered = '';
+    if(id) update(ref(db, 'duels/' + id), { st: 'canceled' }).catch(()=>{});
+    renderDuel();
+  }
+  else if(act === 'leave'){
+    const id = joinedDuelId; joinedDuelId = null; duelRendered = '';
+    if(id) update(ref(db, 'duels/' + id), { st: 'canceled' }).catch(()=>{});
+    renderDuel();
+  }
+  else if(act === 'accept'){
+    const did = b.dataset.did;
+    stashIdentity();
+    if(curView === 'playView' && !ended) showEndedView();   // 연습 중이면 지금까지의 연습을 기록하고 끝낸다
+    joinedDuelId = did; duelRendered = '';
+    await update(ref(db, 'duels/' + did), { st: 'accepted' }).catch(() => { joinedDuelId = null; duelNote = '수락하지 못했어요.'; });
+    renderDuel();
+  }
+  else if(act === 'decline'){
+    const did = b.dataset.did;
+    dismissedInvites.add(did);
+    update(ref(db, 'duels/' + did), { st: 'declined' }).catch(()=>{});
+    duelRendered = ''; renderDuel();
+  }
+  else if(act === 'noteok'){ duelNote = ''; duelRendered = ''; renderDuel(); }
+  else if(act === 'all'){ allUnits.forEach(u => duelUnits.add(u.unit)); renderDuelConfig(); }
+  else if(act === 'none'){ duelUnits.clear(); renderDuelConfig(); }
+  else if(act === 'start') startDuelFromConfig();
+});
+
+el('duelBtnSetup').onclick = async () => {
+  const msg = el('setupMsg');
+  await syncLobby();
+  if(!lobbyRef || !inboxOn){
+    msg.textContent = '학년·반·이름(명단에 있는 이름)을 입력해야 대결을 신청할 수 있어요.';
+    return;
+  }
+  msg.textContent = '';
+  openDuelPicker();
+};
+el('nameInput').addEventListener('change', syncLobby);
+el('gradeRow').querySelectorAll('button').forEach(btn => btn.addEventListener('click', syncLobby));
+el('classRow').querySelectorAll('button').forEach(btn => btn.addEventListener('click', syncLobby));
+syncLobby();
 
 // 이름/학년/반이 바뀌면 요약 스트립 갱신
 el('nameInput').addEventListener('change', ()=>refreshRecord(false));

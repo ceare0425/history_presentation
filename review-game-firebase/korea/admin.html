@@ -1609,8 +1609,9 @@ function renderPresenceList(){
   for(const cls of Object.keys(presenceObj)){
     for(const name of Object.keys(presenceObj[cls])){
       const pv = presenceObj[cls][name] || {};
+      if(pv.lobby) continue;   // 1:1 대결 신청용 '설정 화면 대기' 표시는 연습 중이 아니고 쪽지도 못 받으므로 목록에서 뺀다
       if(pv.beat && Date.now() - pv.beat > 60000) continue;   // 신호가 끊긴 학생 = 연습을 안 하는데 접속만 남은 상태 → 온라인에서 뺀다
-      rows.push({ cls, name, online:true, since: pv.since });
+      rows.push({ cls, name, online:true, since: pv.since, duel: !!pv.duel });
       seen.add(chatThreadKey(cls, name));
     }
   }
@@ -1633,7 +1634,7 @@ function renderPresenceList(){
   box.innerHTML = rows.map(r=>{
     const unread = threadUnread(r.cls, r.name);
     const inGame = !r.online && Object.values(playersObj).some(p => p && p.cls === r.cls && p.name === r.name);
-    const timeLabel = r.online ? fmtPresenceTime(r.since) : inGame ? `🎮 게임 참여 중 · 쪽지 ${fmtAgo(r.lastTs)}` : `오프라인 · 쪽지 ${fmtAgo(r.lastTs)}`;
+    const timeLabel = r.online ? (r.duel ? '⚔️ 대결 중' : fmtPresenceTime(r.since)) : inGame ? `🎮 게임 참여 중 · 쪽지 ${fmtAgo(r.lastTs)}` : `오프라인 · 쪽지 ${fmtAgo(r.lastTs)}`;
     return `<div class="presence-row${r.online?'':' offline'}">
       <span class="pname">${escapeHtml(r.name)}</span>
       <span class="pcls">${escapeHtml(clsLabelShort(r.cls))}</span>
@@ -1867,6 +1868,10 @@ function soloRangeLabel(units){
 // 층수 칸: 혼자 연습의 연습 방식(👹 보스 레이드 · 🃏 암기 카드)을 함께 표시
 function soloScoreLabel(e){
   if(e.mode === 'card') return `🃏 카드 ${soloCardCount(e)}장`;
+  if(e.mode === 'duel'){
+    const r = e.duel_result === 'w' ? '승' : e.duel_result === 'l' ? '패' : e.duel_result === 'd' ? '무' : '중단';   // 층수는 표시하지 않는다
+    return `⚔️ 대결 ${r}`;
+  }
   if(e.mode === 'raid'){
     const d = ['', '보통', '어려움', '매우 어려움', '지옥'][e.raid_diff] || '';
     const r = e.raid_result === 'win' ? '격파' : e.raid_result === 'lose' ? '실패' : '중단';

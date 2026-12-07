@@ -80,6 +80,21 @@
         }
       }
     },
+    "duels": {
+      ".read": true,
+      "$id": {
+        ".write": true,
+        ".validate": "!newData.exists() || (newData.hasChildren(['fc','fn','tc','tn','st','ts']) && newData.child('fn').val().length <= 20 && newData.child('tn').val().length <= 20)"
+      }
+    },
+    "duelStats": {
+      ".read": true,
+      "$classKey": {
+        "$name": {
+          ".write": true
+        }
+      }
+    },
     "bookmarks": {
       ".read": true,
       "$room": {
