@@ -84,6 +84,10 @@
   .waiting .big{ font-size:3rem; margin-bottom:.6rem; }
 
   .hud{ display:flex; justify-content:space-between; align-items:center; margin-bottom:1vh; flex:0 0 auto; }
+  .correct-badge{
+    background:#e6f7ec; color:#1b7a3d; font-weight:800; border-radius:14px; padding:6px 12px;
+    font-size:.95rem; white-space:nowrap; border:1px solid #b9e3c8;
+  }
   .floor-badge{
     background:linear-gradient(135deg,var(--gold),var(--gold-dark)); color:#3a2c05; font-weight:800;
     border-radius:14px; padding:8px 16px; font-size:1.25rem; box-shadow:0 4px 10px rgba(197,160,40,.4);
@@ -466,6 +470,7 @@
     <div class="quiz-col">
     <div class="hud">
       <div class="floor-badge" id="floorBadge">🏢 <span id="floorVal">0</span>층</div>
+      <div class="correct-badge" id="correctBadge">✅ 정답 <span id="correctVal">0</span>개</div>
       <div class="floor-badge hidden" id="modeBadge"></div>
       <div class="timer">⏱ <span id="timerVal">--:--</span></div>
     </div>
@@ -1315,6 +1320,7 @@ function submitAnswer(){
   }
 
   el('floorVal').textContent = floor;
+  el('correctVal').textContent = correctCount;
   el('streakVal').textContent = streak >= 2 ? `🔥 ${streak}연속 정답!` : '';
   if(floor > lastFloor) popFloorBadge();
   lastFloor = floor;
@@ -1906,6 +1912,7 @@ el('startBtn').onclick = async () => {
   sessionRaidDiff = raidDiff;
 
   el('floorVal').textContent = 0;
+  el('correctVal').textContent = 0;
   el('streakVal').textContent = '';
   el('feedback').classList.remove('show');
   applyModeLayout();
@@ -1955,6 +1962,7 @@ function startReviewSession(qids, label){
   applyModeLayout();
 
   el('floorVal').textContent = 0;
+  el('correctVal').textContent = 0;
   el('streakVal').textContent = '';
   el('feedback').classList.remove('show');
   showView('playView');
