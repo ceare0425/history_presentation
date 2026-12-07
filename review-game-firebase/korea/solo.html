@@ -83,6 +83,7 @@
   .waiting{ text-align:center; }
   .waiting .big{ font-size:3rem; margin-bottom:.6rem; }
 
+  .hud-left{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .hud{ display:flex; justify-content:space-between; align-items:center; margin-bottom:1vh; flex:0 0 auto; }
   .correct-badge{
     background:#e6f7ec; color:#1b7a3d; font-weight:800; border-radius:14px; padding:6px 12px;
@@ -469,9 +470,11 @@
     <div class="raid-frame hidden" id="raidFrameWrap"></div>
     <div class="quiz-col">
     <div class="hud">
+      <div class="hud-left">
       <div class="floor-badge" id="floorBadge">🏢 <span id="floorVal">0</span>층</div>
       <div class="correct-badge" id="correctBadge">✅ 정답 <span id="correctVal">0</span>개</div>
       <div class="floor-badge hidden" id="modeBadge"></div>
+      </div>
       <div class="timer">⏱ <span id="timerVal">--:--</span></div>
     </div>
     <div class="msg-toolbar">
