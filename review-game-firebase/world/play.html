@@ -1410,7 +1410,7 @@ function checkDuelAbandoned(){
   if(roundState.status !== 'running' || roundEnded()) return;
   if(!duelBothSeen) return;
   const opp = DUEL_ROLE === 'A' ? b : a;
-  const gone = !opp || (opp.offlineAt && serverNow() - opp.offlineAt > 5000);
+  const gone = !opp || opp.quit || (opp.offlineAt && serverNow() - opp.offlineAt > 5000);   // '대결 중단하기'를 누른 경우(quit)는 기다리지 않고 바로
   if(!gone) return;
   duelAborting = true;
   showDuelAbort('상대방이 나가서 대결이 중단되었어요.');
@@ -1424,7 +1424,7 @@ function checkDuelAbandoned(){
 }
 // 상대가 라운드 도중에 나갔는지 (연결이 끊긴 시각이 종료보다 1초 넘게 앞서면 중단으로 본다)
 function rivalLeftEarly(rival){
-  return !!(rival && rival.offlineAt && roundState.end_time && rival.offlineAt < roundState.end_time - 1000);
+  return !!(rival && (rival.quit || (rival.offlineAt && roundState.end_time && rival.offlineAt < roundState.end_time - 1000)));
 }
 // 두 사람(A·B)이 모두 들어오면 둘 중 먼저 본 쪽이 라운드를 시작한다 (트랜잭션이라 한 번만 시작됨).
 // 라운드 설정(문제·시간·아이템 모드·라이벌 짝)은 solo.html이 대결 시작 때 미리 써 둔다.
@@ -1491,7 +1491,12 @@ document.addEventListener('click', (e)=>{
   if(DUEL_ID && e.target && (e.target.id === 'duelBackWait' || e.target.id === 'duelBackEnd' || e.target.id === 'duelAbortOk')) location.href = 'solo.html';
   if(DUEL_ID && e.target && e.target.id === 'duelQuitBtn'){
     // 화면을 떠나면 pagehide에서 지금까지의 기록이 '대결 중단'으로 남고, 상대 화면에는 중단 안내 창이 뜬다
-    if(confirm('대결을 중단할까요?\n지금 나가면 대결이 중단되고 상대에게도 알려져요.')) location.href = 'solo.html';
+    if(confirm('대결을 중단할까요?\n지금 나가면 대결이 중단되고 상대에게도 알려져요.')) {
+      // 먼저 '중단했어요' 표시를 남겨 상대 화면에 바로 안내 창이 뜨게 한 뒤 이동 (응답이 늦어도 1.5초 뒤엔 이동)
+      const go = () => { location.href = 'solo.html'; };
+      setTimeout(go, 1500);
+      update(roomRef(ROOM, 'players', playerId), { quit: true }).catch(()=>{}).finally(go);
+    }
   }
 });
 
