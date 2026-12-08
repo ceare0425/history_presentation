@@ -218,6 +218,10 @@
   }
 
   .ended{ text-align:center; }
+  .duel-abort{ position:fixed; inset:0; z-index:9500; background:linear-gradient(180deg,#0f2447,#1e3c72 60%,#2a5298); display:flex; padding:16px; overflow-y:auto; }
+  .duel-abort-box{ margin:auto; width:min(380px,100%); background:#fff; color:var(--ink); border-radius:18px; padding:22px 20px 18px; text-align:center; box-shadow:0 18px 44px rgba(0,0,0,.4); }
+  .duel-abort-box .dbig{ font-size:2.6rem; margin-bottom:6px; }
+  .duel-abort-box .dmsg{ font-size:1.1rem; font-weight:800; line-height:1.5; margin-bottom:16px; word-break:keep-all; }
   .duel-only{ display:none; }
   body.duel .duel-only{ display:block; }
   body.duel #soloBtnWait, body.duel #titlesBtnWait, body.duel #backBtnWait, body.duel .pet-choice-wait, body.duel .wait-notice, body.duel #titlesBtnEnd, body.duel #chatBtn{ display:none !important; }
@@ -581,6 +585,12 @@
     <div class="combo-hint">⌨️ 숫자키 1·2·3으로도 고를 수 있어요</div>
   </div>
 </div>
+
+<div id="duelAbortOverlay" class="duel-abort hidden"><div class="duel-abort-box">
+  <div class="dbig">⚔️</div>
+  <div class="dmsg" id="duelAbortMsg"></div>
+  <button type="button" id="duelAbortOk">확인</button>
+</div></div>
 
 <div class="conn-warn" id="connWarn">인터넷 연결을 확인해주세요</div>
 
@@ -1374,21 +1384,39 @@ function stopDuelPresence(){
   if(duelPresRef){ const r = duelPresRef; duelPresRef = null; onDisconnect(r).cancel().catch(()=>{}); set(r, null).catch(()=>{}); }
 }
 // 상대가 나가면(연결이 5초 넘게 끊겼거나 명단에서 사라짐) 남은 사람의 대결도 바로 끝낸다 — 끝난 화면에는 '대결 중단'이 뜬다.
-let duelBothSeen = false, duelAborting = false;
+let duelBothSeen = false, duelAborting = false, duelAbortShown = false;
+const duelPageAt = Date.now();
+// 대결이 중단되면 화면 대신 안내 창을 띄우고, 확인을 누르면 혼자 연습 처음 화면으로 보낸다.
+function showDuelAbort(msg){
+  if(duelAbortShown) return;
+  duelAbortShown = true;
+  stopDuelPresence();
+  el('duelAbortMsg').textContent = msg;
+  el('duelAbortOverlay').classList.remove('hidden');
+}
 function checkDuelAbandoned(){
-  if(!DUEL_ID || duelAborting || roundState.status !== 'running' || roundEnded()) return;
+  if(!DUEL_ID || duelAborting || duelAbortShown) return;
   const a = allPlayers.find(p => p.id === 'A'), b = allPlayers.find(p => p.id === 'B');
   if(a && b) duelBothSeen = true;
+  // 시작 전: 상대가 1분 넘게 들어오지 않으면 취소
+  if(roundState.status === 'idle'){
+    if(!duelBothSeen && Date.now() - duelPageAt > 60000) showDuelAbort('상대방이 들어오지 않아 대결이 취소되었어요.');
+    return;
+  }
+  if(roundState.status !== 'running' || roundEnded()) return;
   if(!duelBothSeen) return;
   const opp = DUEL_ROLE === 'A' ? b : a;
   const gone = !opp || (opp.offlineAt && serverNow() - opp.offlineAt > 5000);
   if(!gone) return;
   duelAborting = true;
+  showDuelAbort('상대방이 나가서 대결이 중단되었어요.');
+  const me = allPlayers.find(p => p.id === playerId);
+  if(me) logDuelAsPractice(me, null, true);   // 지금까지 푼 기록을 '대결 중단'으로 남긴다
   runTransaction(roomRef(ROOM, 'round'), (cur) => {
     if(cur === null) return cur;
     if(cur.status !== 'running') return undefined;
     return { ...cur, status: 'ended', end_time: Math.min(cur.end_time || Infinity, serverNow()) };
-  }).catch(()=>{ duelAborting = false; });
+  }).catch(()=>{});
 }
 // 상대가 라운드 도중에 나갔는지 (연결이 끊긴 시각이 종료보다 1초 넘게 앞서면 중단으로 본다)
 function rivalLeftEarly(rival){
@@ -1456,7 +1484,7 @@ async function logDuelAsPractice(me, rival, aborted){
   }catch(_e){ /* 기록 실패해도 게임에는 지장 없음 */ }
 }
 document.addEventListener('click', (e)=>{
-  if(DUEL_ID && e.target && (e.target.id === 'duelBackWait' || e.target.id === 'duelBackEnd')) location.href = 'solo.html';
+  if(DUEL_ID && e.target && (e.target.id === 'duelBackWait' || e.target.id === 'duelBackEnd' || e.target.id === 'duelAbortOk')) location.href = 'solo.html';
 });
 
 async function showEndedView(){
