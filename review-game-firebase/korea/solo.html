@@ -2674,7 +2674,11 @@ function stopLobbyPresence(){
   lobbyTicket++;
   if(lobbyUnsub){ lobbyUnsub(); lobbyUnsub = null; }
   if(lobbyTimer){ clearInterval(lobbyTimer); lobbyTimer = null; }
-  if(lobbyRef){ const r = lobbyRef; lobbyRef = null; onDisconnect(r).cancel().catch(()=>{}); remove(r).catch(()=>{}); }
+  if(lobbyRef){
+    const r = lobbyRef; lobbyRef = null;
+    // 연습이 시작돼 같은 경로를 연습 접속 표시가 쓰고 있으면 건드리지 않는다 (지우면 연습 중인데 온라인에서 빠진다)
+    if(!presenceSessionRef){ onDisconnect(r).cancel().catch(()=>{}); remove(r).catch(()=>{}); }
+  }
   lobbyKey = '';
 }
 window.addEventListener('pagehide', () => { stopInbox(); stopLobbyPresence(); });
@@ -2696,12 +2700,15 @@ function removeDuel(id){
   u['rooms/duel_' + id + '/item_events'] = null;
   return update(ref(db), u).catch(()=>{});
 }
+// 대결 기록 자동 정리: 누구든 이 화면을 열면 오래된 대결(1시간 지남) · 거절/취소된 대결(5분 지남)을 지운다.
+// 내가 신청한 것 중 끝난(거절·취소) 것은 바로 지운다. 여러 학생이 동시에 지워도 문제없다.
 function cleanupMyDuels(id){
   const now = serverNow();
   Object.entries(duelsObj).forEach(([did, d]) => {
-    if(!d || d.fc !== id.cls || d.fn !== id.nm) return;
-    if(did === myDuelId) return;
-    if(d.st === 'declined' || d.st === 'canceled' || now - (d.ts || 0) > 2 * 3600 * 1000) removeDuel(did);
+    if(!d || did === myDuelId || did === joinedDuelId) return;
+    const age = now - (d.ts || 0);
+    const mineDone = d.fc === id.cls && d.fn === id.nm && (d.st === 'declined' || d.st === 'canceled');
+    if(mineDone || age > 3600 * 1000 || ((d.st === 'declined' || d.st === 'canceled') && age > 300 * 1000)) removeDuel(did);
   });
 }
 function checkDuelTimeouts(){
