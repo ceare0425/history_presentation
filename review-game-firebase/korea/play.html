@@ -1373,6 +1373,23 @@ function stopDuelPresence(){
   if(duelPresTimer){ clearInterval(duelPresTimer); duelPresTimer = null; }
   if(duelPresRef){ const r = duelPresRef; duelPresRef = null; onDisconnect(r).cancel().catch(()=>{}); set(r, null).catch(()=>{}); }
 }
+// 상대가 나가면(연결이 5초 넘게 끊겼거나 명단에서 사라짐) 남은 사람의 대결도 바로 끝낸다 — 끝난 화면에는 '대결 중단'이 뜬다.
+let duelBothSeen = false, duelAborting = false;
+function checkDuelAbandoned(){
+  if(!DUEL_ID || duelAborting || roundState.status !== 'running' || roundEnded()) return;
+  const a = allPlayers.find(p => p.id === 'A'), b = allPlayers.find(p => p.id === 'B');
+  if(a && b) duelBothSeen = true;
+  if(!duelBothSeen) return;
+  const opp = DUEL_ROLE === 'A' ? b : a;
+  const gone = !opp || (opp.offlineAt && serverNow() - opp.offlineAt > 5000);
+  if(!gone) return;
+  duelAborting = true;
+  runTransaction(roomRef(ROOM, 'round'), (cur) => {
+    if(cur === null) return cur;
+    if(cur.status !== 'running') return undefined;
+    return { ...cur, status: 'ended', end_time: Math.min(cur.end_time || Infinity, serverNow()) };
+  }).catch(()=>{ duelAborting = false; });
+}
 // 상대가 라운드 도중에 나갔는지 (연결이 끊긴 시각이 종료보다 1초 넘게 앞서면 중단으로 본다)
 function rivalLeftEarly(rival){
   return !!(rival && rival.offlineAt && roundState.end_time && rival.offlineAt < roundState.end_time - 1000);
@@ -1774,6 +1791,7 @@ function startListening(){
   // 점수가 날아가서, 10초 유예를 둔다. 다시 연결되면 offlineAt을 지워 유예를 취소한다.
   armPresence();
   setInterval(()=> sweepOfflinePlayers(ROOM, allPlayers), 2000);
+  if(DUEL_ID) setInterval(checkDuelAbandoned, 2000);
 
   // 아이템전: 전체 명단(방해 대상 계산) + 아이템 이벤트 수신
   onValue(roomRef(ROOM, 'players'), (snap)=>{
@@ -1786,6 +1804,7 @@ function startListening(){
     updateRankBadge();
     updateRivalLine();
     tryStartDuel();
+    checkDuelAbandoned();
   });
   onValue(roomRef(ROOM, 'item_events'), (snap)=>{
     lastItemEvents = snap.val() || {};
