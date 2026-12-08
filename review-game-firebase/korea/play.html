@@ -221,7 +221,7 @@
   .duel-abort{ position:fixed; inset:0; z-index:9500; background:linear-gradient(180deg,#0f2447,#1e3c72 60%,#2a5298); display:flex; padding:16px; overflow-y:auto; }
   .duel-abort-box{ margin:auto; width:min(380px,100%); background:#fff; color:var(--ink); border-radius:18px; padding:22px 20px 18px; text-align:center; box-shadow:0 18px 44px rgba(0,0,0,.4); }
   .duel-abort-box .dbig{ font-size:2.6rem; margin-bottom:6px; }
-  .duel-abort-box .dmsg{ font-size:1.1rem; font-weight:800; line-height:1.5; margin-bottom:16px; word-break:keep-all; }
+  .duel-abort-box .dmsg{ white-space:pre-line; font-size:1.1rem; font-weight:800; line-height:1.5; margin-bottom:16px; word-break:keep-all; }
   .duel-quit-row{ display:none; margin-top:8px; }
   body.duel .duel-quit-row{ display:flex; }
   .duel-quit-row button{ width:auto; margin-left:auto; padding:8px 14px; font-size:.9rem; background:#c96f5b; }
@@ -1413,9 +1413,12 @@ function checkDuelAbandoned(){
   const gone = !opp || opp.quit || (opp.offlineAt && serverNow() - opp.offlineAt > 5000);   // '대결 중단하기'를 누른 경우(quit)는 기다리지 않고 바로
   if(!gone) return;
   duelAborting = true;
-  showDuelAbort('상대방이 나가서 대결이 중단되었어요.');
+  showDuelAbort('상대방이 먼저 나가서 부전승이에요! 🎉\n이번 대결은 승리로 기록돼요.');
   const me = allPlayers.find(p => p.id === playerId);
-  if(me) logDuelAsPractice(me, null, true);   // 지금까지 푼 기록을 '대결 중단'으로 남긴다
+  if(me){   // 먼저 나간 쪽이 패, 남은 쪽이 승 — 불리해서 일방적으로 나가는 걸 막는다
+    recordDuelResult(me, null, 'w');
+    logDuelAsPractice(me, opp, true, 'w');
+  }
   runTransaction(roomRef(ROOM, 'round'), (cur) => {
     if(cur === null) return cur;
     if(cur.status !== 'running') return undefined;
@@ -1446,14 +1449,19 @@ function tryStartDuel(){
 window.addEventListener('pagehide', () => {
   if(!DUEL_ID || roundState.status !== 'running' || roundEnded()) return;
   const me = allPlayers.find(p => p.id === playerId);
-  if(me) logDuelAsPractice(me, null, true);
+  if(me) duelForfeit(me);
 });
-async function recordDuelResult(me, rival){
-  if(!rival) return;
+// 대결 도중에 먼저 나가면 패배 처리 (승패는 대결 전용 기록에만 남는다)
+function duelForfeit(me){
+  const opp = allPlayers.find(p => p.id === (DUEL_ROLE === 'A' ? 'B' : 'A'));
+  return Promise.all([recordDuelResult(me, null, 'l'), logDuelAsPractice(me, opp, true, 'l')]);
+}
+async function recordDuelResult(me, rival, forced){
+  if(!rival && !forced) return;
   const key = 'rg_fb_duel_counted_' + DUEL_ID;
   try{ if(localStorage.getItem(key)) return; localStorage.setItem(key, '1'); }catch(_e){}
-  const mf = me.floor||0, rf = rival.floor||0;
-  const k = mf > rf ? 'w' : mf < rf ? 'l' : 'd';
+  const mf = me.floor||0, rf = rival ? (rival.floor||0) : 0;
+  const k = forced || (mf > rf ? 'w' : mf < rf ? 'l' : 'd');
   try{
     await runTransaction(ref(db, 'duelStats/' + classKey() + '/' + playerName), (cur) => {
       const c = cur || { w: 0, l: 0, d: 0 };
@@ -1463,7 +1471,7 @@ async function recordDuelResult(me, rival){
   }catch(_e){}
 }
 // 대결도 연습이므로 관리자 '연습 현황'(solo_log)에 한 줄로 남긴다 — 층수 칸에는 '⚔️ 대결 승/패/무'가 뜨고, 정답/오답·단원·문제별 기록은 일반 연습과 같이 합산된다.
-async function logDuelAsPractice(me, rival, aborted){
+async function logDuelAsPractice(me, rival, aborted, forced){
   if((me.correct||0) + (me.wrong||0) === 0) return;
   const key = 'rg_fb_duel_logged_' + DUEL_ID;
   try{ if(localStorage.getItem(key)) return; localStorage.setItem(key, '1'); }catch(_e){}
@@ -1481,7 +1489,7 @@ async function logDuelAsPractice(me, rival, aborted){
       q_stats: Object.entries(qStats).map(([qid,x]) => ({ qid, c: x.c, w: x.w, last: x.last||null })),
       wrong_items: [...wrongMap.values()].slice(-30),
       mode: 'duel',
-      duel_result: rival ? (mf > rf ? 'w' : mf < rf ? 'l' : 'd') : null,
+      duel_result: forced || (rival ? (mf > rf ? 'w' : mf < rf ? 'l' : 'd') : null),
       duel_opp: rival ? (rival.name || null) : null,
       duel_items: roundState.items_mode || 'off'
     });
@@ -1491,11 +1499,15 @@ document.addEventListener('click', (e)=>{
   if(DUEL_ID && e.target && (e.target.id === 'duelBackWait' || e.target.id === 'duelBackEnd' || e.target.id === 'duelAbortOk')) location.href = 'solo.html';
   if(DUEL_ID && e.target && e.target.id === 'duelQuitBtn'){
     // 화면을 떠나면 pagehide에서 지금까지의 기록이 대결 중단으로 남고, 상대 화면에는 중단 안내 창이 뜬다
-    if(confirm('대결을 중단할까요?\n지금 나가면 대결이 중단되고 상대에게도 알려져요.')) {
+    if(confirm('대결을 중단할까요?\n먼저 나가면 패배로 기록되고, 상대는 승리해요.')) {
       // 먼저 '중단했어요' 표시를 남겨 상대 화면에 바로 안내 창이 뜨게 한 뒤 이동 (응답이 늦어도 1.5초 뒤엔 이동)
       const go = () => { location.href = 'solo.html'; };
       setTimeout(go, 1500);
-      update(roomRef(ROOM, 'players', playerId), { quit: true }).catch(()=>{}).finally(go);
+      const me = allPlayers.find(p => p.id === playerId);
+      Promise.all([
+        update(roomRef(ROOM, 'players', playerId), { quit: true }).catch(()=>{}),
+        me ? duelForfeit(me).catch(()=>{}) : null
+      ]).finally(go);
     }
   }
 });
@@ -1556,9 +1568,10 @@ async function showEndedView(){
     rv.textContent = '';
   }
   if(DUEL_ID){
-    const duelOpp = (rival && !rivalLeftEarly(rival)) ? rival : null;   // 상대가 도중에 나갔으면 승패 없이 '대결 중단'
-    if(!duelOpp) rv.textContent = '⚔️ 상대가 나가서 대결이 중단됐어요';
-    recordDuelResult(me, duelOpp); logDuelAsPractice(me, duelOpp);
+    const duelOpp = (rival && !rivalLeftEarly(rival)) ? rival : null;
+    const forced = (!duelOpp && rival) ? 'w' : undefined;   // 상대가 도중에 나갔으면 남은 쪽이 승리
+    if(!duelOpp) rv.textContent = '⚔️ 상대가 먼저 나가서 부전승이에요! 🎉';
+    recordDuelResult(me, duelOpp, forced); logDuelAsPractice(me, duelOpp || rival, !duelOpp, forced);
   }
   renderRaidResult();
   showView('endedView');
