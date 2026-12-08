@@ -222,6 +222,9 @@
   .duel-abort-box{ margin:auto; width:min(380px,100%); background:#fff; color:var(--ink); border-radius:18px; padding:22px 20px 18px; text-align:center; box-shadow:0 18px 44px rgba(0,0,0,.4); }
   .duel-abort-box .dbig{ font-size:2.6rem; margin-bottom:6px; }
   .duel-abort-box .dmsg{ font-size:1.1rem; font-weight:800; line-height:1.5; margin-bottom:16px; word-break:keep-all; }
+  .duel-quit-row{ display:none; margin-top:8px; }
+  body.duel .duel-quit-row{ display:flex; }
+  .duel-quit-row button{ width:auto; margin-left:auto; padding:8px 14px; font-size:.9rem; background:#c96f5b; }
   .duel-only{ display:none; }
   body.duel .duel-only{ display:block; }
   body.duel #soloBtnWait, body.duel #titlesBtnWait, body.duel #backBtnWait, body.duel .pet-choice-wait, body.duel .wait-notice, body.duel #titlesBtnEnd, body.duel #chatBtn{ display:none !important; }
@@ -543,6 +546,7 @@
         <input type="text" id="answerInput" placeholder="정답 입력 후 Enter" autocomplete="off">
         <button id="submitBtn">제출</button>
       </div>
+      <div class="duel-quit-row"><button type="button" id="duelQuitBtn">■ 대결 중단하기</button></div>
 
       <div class="item-hint-line" id="itemHintLine"></div>
       <div class="pet-ab-line" id="petAbLine"></div>
@@ -1485,6 +1489,10 @@ async function logDuelAsPractice(me, rival, aborted){
 }
 document.addEventListener('click', (e)=>{
   if(DUEL_ID && e.target && (e.target.id === 'duelBackWait' || e.target.id === 'duelBackEnd' || e.target.id === 'duelAbortOk')) location.href = 'solo.html';
+  if(DUEL_ID && e.target && e.target.id === 'duelQuitBtn'){
+    // 화면을 떠나면 pagehide에서 지금까지의 기록이 대결 중단으로 남고, 상대 화면에는 중단 안내 창이 뜬다
+    if(confirm('대결을 중단할까요?\n지금 나가면 대결이 중단되고 상대에게도 알려져요.')) location.href = 'solo.html';
+  }
 });
 
 async function showEndedView(){
