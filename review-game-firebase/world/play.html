@@ -1491,7 +1491,9 @@ async function logDuelAsPractice(me, rival, aborted, forced){
       mode: 'duel',
       duel_result: forced || (rival ? (mf > rf ? 'w' : mf < rf ? 'l' : 'd') : null),
       duel_opp: rival ? (rival.name || null) : null,
-      duel_items: roundState.items_mode || 'off'
+      duel_items: roundState.items_mode || 'off',
+      duel_my_floor: mf, duel_opp_floor: rival ? rf : null,
+      duel_opp_correct: rival ? (rival.correct||0) : null, duel_opp_wrong: rival ? (rival.wrong||0) : null
     });
   }catch(_e){ /* 기록 실패해도 게임에는 지장 없음 */ }
 }

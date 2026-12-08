@@ -78,6 +78,9 @@
 
   .name-link{ color:var(--sky1); font-weight:700; cursor:pointer; border-bottom:1px dashed var(--sky2); }
   .name-link:hover{ background:#eef2fb; }
+  .duel-tbl{ width:100%; border-collapse:collapse; margin-top:10px; }
+  .duel-tbl th{ text-align:left; width:30%; color:#5a6a8a; font-weight:600; padding:6px 8px; border-bottom:1px solid #e3e8f3; }
+  .duel-tbl td{ padding:6px 8px; border-bottom:1px solid #e3e8f3; }
   .modal-back{ position:fixed; inset:0; background:rgba(20,30,55,.5); display:flex; align-items:center; justify-content:center; padding:20px; z-index:100; }
   .modal-box{ background:var(--card); border-radius:14px; padding:20px; max-width:580px; width:100%; max-height:85vh; overflow-y:auto; box-shadow:0 12px 44px rgba(30,60,114,.35); }
   .modal-box h3{ margin:0 0 4px; font-size:1.05rem; color:var(--sky1); }
@@ -524,6 +527,14 @@
       <input type="text" id="chatInput" placeholder="메시지 입력 후 Enter" maxlength="300" autocomplete="off">
       <button type="button" id="chatSendBtn">보내기</button>
     </div>
+  </div>
+</div>
+
+<div id="duelDetail" class="modal-back hidden" style="z-index:200;">
+  <div class="modal-box" style="max-width:460px;">
+    <button type="button" class="mclose" id="duelDetailClose">닫기 ✕</button>
+    <h3 id="duelDetailTitle">1:1 대결</h3>
+    <div id="duelDetailBody"></div>
   </div>
 </div>
 
@@ -1879,6 +1890,38 @@ function soloScoreLabel(e){
   }
   return `${e.floor||0}층`;
 }
+// 대결 기록은 누르면 상세보기(상대·주제·아이템 모드 등)가 열린다
+function soloScoreHtml(e){
+  const t = escapeHtml(soloScoreLabel(e));
+  return (e.mode === 'duel' && e._k) ? `<span class="name-link duel-link" data-dk="${escapeHtml(e._k)}" title="눌러서 대결 상세보기">${t}</span>` : t;
+}
+const DUEL_ITEMS_LABEL = { off: '아이템 없음 (순수 층수 대결)', spicy: '매운맛 (3연속 정답마다 아이템, 견제형)', nanta: '난타전 (정답마다 아이템, 방해 아이템 많음)' };
+function showDuelDetail(k){
+  const e = soloLogObj[k]; if(!e) return;
+  const res = e.duel_result === 'w' ? '🏆 승리' : e.duel_result === 'l' ? '😢 패배' : e.duel_result === 'd' ? '🤝 무승부' : '⏹ 중단';
+  const row = (a,b) => `<tr><th>${a}</th><td>${b}</td></tr>`;
+  const hasOpp = e.duel_opp_floor !== undefined && e.duel_opp_floor !== null;
+  const rows = [
+    row('결과', res),
+    row('상대', e.duel_opp ? escapeHtml(e.duel_opp) : '<span class="muted">알 수 없음</span>'),
+    row('주제(범위)', escapeHtml(soloRangeLabel(e.units))),
+    row('버전(아이템 모드)', e.duel_items ? escapeHtml(DUEL_ITEMS_LABEL[e.duel_items] || e.duel_items) : '<span class="muted">기록 없음(예전 기록)</span>'),
+    row('제한 시간', soloDurLabel(e.duration_sec)),
+    row('시작 · 종료', `${fmtSoloTime(e.started_ts || e.ts)} ~ ${fmtSoloTime(e.end_ts || e.ts)}`),
+    row('나', `${e.duel_my_floor !== undefined ? (e.duel_my_floor||0) + '층 · ' : ''}정답 ${e.correct||0} / 오답 ${e.wrong||0}`),
+    row('상대', hasOpp ? `${e.duel_opp_floor||0}층 · 정답 ${e.duel_opp_correct||0} / 오답 ${e.duel_opp_wrong||0}` : '<span class="muted">기록 없음(예전 기록)</span>')
+  ];
+  rows[1] = row('상대', e.duel_opp ? escapeHtml(e.duel_opp) : '<span class="muted">알 수 없음</span>');
+  rows.splice(7, 1, row('상대 점수', hasOpp ? `${e.duel_opp_floor||0}층 · 정답 ${e.duel_opp_correct||0} / 오답 ${e.duel_opp_wrong||0}` : '<span class="muted">기록 없음(예전 기록)</span>'));
+  el('duelDetailTitle').textContent = `⚔️ ${e.name || '(이름 없음)'} 의 1:1 대결`;
+  el('duelDetailBody').innerHTML = `<table class="duel-tbl">${rows.join('')}</table>`;
+  el('duelDetail').classList.remove('hidden');
+}
+document.addEventListener('click', (ev)=>{
+  const l = ev.target.closest && ev.target.closest('.duel-link');
+  if(l){ ev.stopPropagation(); showDuelDetail(l.dataset.dk); return; }
+  if(ev.target === el('duelDetail') || (ev.target.id === 'duelDetailClose')) el('duelDetail').classList.add('hidden');
+}, true);
 // 암기 카드: 넘긴 카드 수(서로 다른 카드) = 바로 안 카드 + 한 번이라도 몰랐던 카드
 function soloCardCount(e){ return (e.cards_known||0) + (e.cards_unknown||0); }
 // 정답/오답 칸: 암기 카드는 아는 것/모르는 것(스스로 매긴 것이라 정답률은 붙이지 않음)
@@ -1930,7 +1973,7 @@ function soloEndLabel(e){
 }
 
 function renderSoloStats(){
-  const entries = Object.values(soloLogObj).filter(e => e && e.ts);
+  const entries = Object.entries(soloLogObj).map(([k,v]) => v && ({ ...v, _k:k })).filter(e => e && e.ts);
   entries.sort((a,b)=>(b.ts||0)-(a.ts||0));
 
   const todayStart = new Date(); todayStart.setHours(0,0,0,0);
@@ -2000,7 +2043,7 @@ function renderSoloStats(){
         <td class="${count>1?'acc-ok':'muted'}">${count}회</td>
         <td class="solo-range">${escapeHtml(soloRangeLabel(e.units))}</td>
         <td class="muted">${soloDurLabel(e.duration_sec)}</td>
-        <td>${escapeHtml(soloScoreLabel(e))}</td>
+        <td>${soloScoreHtml(e)}</td>
         ${soloAnsCell(e)}
         <td class="${(e.hints||0)>0?'':'muted'}">${e.hints||0}회</td>
       </tr>`;
@@ -2091,7 +2134,7 @@ function renderSoloModal(){
       <td class="muted">${soloEndLabel(e)}</td>
       <td>${escapeHtml(soloRangeLabel(e.units))}</td>
       <td class="muted">${soloDurLabel(e.duration_sec)}</td>
-      <td>${escapeHtml(soloScoreLabel(e))}</td>
+      <td>${soloScoreHtml(e)}</td>
       ${soloAnsCell(e)}
       <td class="${(e.hints||0)>0?'':'muted'}">${e.hints||0}회</td>
       <td><button type="button" class="mini-del" data-k="${e._k}">삭제</button></td>
