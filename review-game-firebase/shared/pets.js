@@ -48,7 +48,7 @@ export const PET_RULES = {
   walkMs: 20000,         // 산책 나가 있는 시간 (그동안 화면에서 걷는 모습)
   walkCooldownMs: 30 * 60000, // 산책은 이 간격마다 한 번
   walkFun: 20, walkEnergy: 10, walkFood: 5,   // 산책: 기분 +, 체력 -, 배부름 -
-  walkCoinChance: 0.3, walkCoinMax: 15,         // 산책하다 동전을 주울 확률·최대 개수
+  walkCoinChance: 0.6, walkCoinMin: 5, walkCoinMax: 20,   // 산책하다 동전을 주울 확률·최소·최대 개수 (정답 1개 = 5코인 기준)
   cozyStep: 0.04, cozyMax: 0.5,  // 아늑함 1점마다 기분이 4%씩 천천히 떨어짐 (최대 50%)
   cozyHappy: 8,          // 아늑함이 이보다 높으면 '신남' 기준이 60 → 50으로 낮아짐
   toyCooldownMs: 30 * 60000, toyPlayMs: 6000,  // 장난감 같이 놀기 간격 · 노는 장면 길이
@@ -3204,7 +3204,7 @@ export function mountPets(deps, opts){
         if(!p) return;
         const c = careNow(p, now), m = moodOf(c, now);
         if(m === 'sleep' || m === 'walk' || c.sick || c.walkNext > now || c.energy < 15) return;
-        found = Math.random() < PET_RULES.walkCoinChance ? 1 + Math.floor(Math.random() * PET_RULES.walkCoinMax) : 0;
+        found = Math.random() < PET_RULES.walkCoinChance ? PET_RULES.walkCoinMin + Math.floor(Math.random() * (PET_RULES.walkCoinMax - PET_RULES.walkCoinMin + 1)) : 0;
         c.walkUntil = now + PET_RULES.walkMs;
         c.walkNext = now + PET_RULES.walkCooldownMs;
         c.fun = clamp(c.fun + PET_RULES.walkFun);
