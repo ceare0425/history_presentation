@@ -637,6 +637,7 @@ let selectedClass = localStorage.getItem(STORAGE_CLASS_KEY) || null;
 let selectedGrade = localStorage.getItem(STORAGE_GRADE_KEY) || null;
 // 반 번호(1~10)는 학년이 달라도 겹치므로, 명단·기록은 항상 "학년-반" 합친 키로 구분한다.
 function classKey(){ return (selectedGrade && selectedClass) ? (selectedGrade + '-' + selectedClass) : null; }
+let sessionName = '';   // 연습 시작 때 확인한 이름 — 기록 저장 시 입력칸 대신 이 값을 쓴다
 let sessionStartedAt = null, sessionUnits = [], sessionDuration = null, sessionOrder = 'random', sessionWeight = 'even';
 let sessionClassKey = null;
 let soloLogged = false;
@@ -718,6 +719,10 @@ function showView(name){
   ['setupView','playView','endedView'].forEach(v=>{
     el(v).classList.toggle('hidden', v!==name);
   });
+  // 연습 화면에서는 숨겨진 이름 입력칸을 잠근다 — 아이폰 '흔들어서 실행 취소' 등으로 이름이 지워지지 않게
+  const ni = el('nameInput');
+  if(name !== 'setupView'){ if(document.activeElement === ni) ni.blur(); ni.readOnly = true; }
+  else ni.readOnly = false;
   try{ onViewChanged(name); }catch(_e){}   // 대결 신청용 접속 표시 (아래쪽에서 정의됨)
 }
 
@@ -749,6 +754,14 @@ buildBackground();
 
 // 이 기기로 수업(play.html) 또는 이전 연습에 이름을 넣은 적이 있으면 자동으로 채워줌
 el('nameInput').value = localStorage.getItem(STORAGE_NAME_KEY) || '';
+// 이름 입력칸은 실행 취소/다시 실행을 받지 않는다 (아이폰은 기기를 흔들면 '입력 취소'가 실행됨)
+el('nameInput').addEventListener('beforeinput', e=>{
+  if(e.inputType === 'historyUndo' || e.inputType === 'historyRedo') e.preventDefault();
+});
+// 그래도 연습 화면(입력칸이 숨겨진 상태)에서 이름이 바뀌면 시작할 때의 이름으로 되돌린다
+el('nameInput').addEventListener('input', ()=>{
+  if(sessionName && el('setupView').classList.contains('hidden')) el('nameInput').value = sessionName;
+});
 
 // 학년 선택 버튼 (한 번 고르면 localStorage에 저장돼 다음에도 유지)
 el('gradeRow').querySelectorAll('button').forEach(btn=>{
@@ -1478,7 +1491,8 @@ function soloEndAt(){
 
 function syncSoloLog(final){
   if(correctCount + wrongCount === 0 && !(sessionMode === 'card' && cardSeen > 0)) return; // 문제를 하나도 안 푼 세션은 기록하지 않음
-  const name = (el('nameInput').value.trim() || '(이름 없음)').slice(0, 20);
+  const name = sessionName || myName();   // 연습 중 입력칸이 비거나 바뀌어도 시작할 때의 이름으로 저장
+  if(!name) return;
   const fin = final ? soloEndAt() : null;
   const data = {
     name,
@@ -1925,6 +1939,7 @@ el('startBtn').onclick = async () => {
   titles.setIdentity(classKey(), myName());
   pets.setIdentity(classKey(), myName());
   sessionClassKey = classKey();
+  sessionName = nameNow.slice(0, 20);
   sessionStartedAt = serverNow();
   sessionUnits = units;
   sessionDuration = duration_sec;
@@ -1975,6 +1990,7 @@ function startReviewSession(qids, label){
   titles.setIdentity(classKey(), myName());
   pets.setIdentity(classKey(), myName());
   sessionClassKey = classKey();
+  sessionName = myName();
   sessionStartedAt = serverNow();
   sessionUnits = [label || '복습 추천'];
   sessionDuration = duration_sec;
