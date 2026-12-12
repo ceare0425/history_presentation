@@ -157,7 +157,7 @@
   .tt-chip small{ font-weight:600; font-size:.66rem; opacity:.8; }
   .tt-rep-note{ font-size:.76rem; color:var(--sub); margin:-8px 0 14px; }
   #soloModalTitlesBody{ min-height:200px; }
-  input[type=checkbox].solo-pick, #soloPickAll{ width:15px; height:15px; cursor:pointer; }
+  input[type=checkbox].solo-pick{ width:15px; height:15px; cursor:pointer; }
   .solo-group-row{ background:#eef2fb; font-weight:800; color:var(--sky1); padding:7px 8px; border-radius:6px; margin-top:4px; cursor:pointer; user-select:none; }
   .solo-group-row:hover{ background:#e2e8f7; }
   .solo-group-arrow{ display:inline-block; width:1em; }
@@ -393,7 +393,6 @@
     </div>
     <div>
       <div class="pool-count" style="display:flex; align-items:center; gap:6px;">
-        <label style="display:flex; align-items:center; gap:4px; font-weight:400; cursor:pointer;"><input type="checkbox" id="soloPickAll" title="전체 선택"> 전체 선택</label>
         <span><b>반별 학생 최근 연습</b> · 이름을 누르면 전체 누적 상세 · 체크 후 <b>선택 삭제</b> · 반을 펼치면 그 반 학생만 표시</span>
       </div>
       <div id="soloRecent"><div class="muted">아직 기록이 없습니다.</div></div>
@@ -2377,23 +2376,12 @@ function updateSoloDelBtn(){
   const btn = el('soloDelSelBtn');
   btn.disabled = soloPicked.size === 0;
   btn.textContent = soloPicked.size ? `선택 삭제 (${soloPicked.size}명)` : '선택 삭제';
-  const all = el('soloPickAll');
-  const boxes = el('soloRecent').querySelectorAll('.solo-pick');
-  if(all) all.checked = boxes.length > 0 && soloPicked.size >= boxes.length;
 }
 
 el('soloRecent').addEventListener('change', (ev)=>{
   const cb = ev.target.closest('.solo-pick');
   if(!cb) return;
   if(cb.checked) soloPicked.add(cb.dataset.gk); else soloPicked.delete(cb.dataset.gk);
-  updateSoloDelBtn();
-});
-el('soloPickAll').addEventListener('change', (ev)=>{
-  const on = ev.target.checked;
-  el('soloRecent').querySelectorAll('.solo-pick').forEach(cb=>{
-    cb.checked = on;
-    if(on) soloPicked.add(cb.dataset.gk); else soloPicked.delete(cb.dataset.gk);
-  });
   updateSoloDelBtn();
 });
 
