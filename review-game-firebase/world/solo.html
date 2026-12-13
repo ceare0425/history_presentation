@@ -1628,6 +1628,7 @@ function startPresenceAndChat(){
           pendingAdminMsgKeys.push(msgSnap.key);
           unreadIncomingCount++;
           updateMsgBadge();
+          showMsgNotice();
         }
       }
       if(chatPanelOpen) renderChatPanel();
@@ -1657,8 +1658,20 @@ function stopPresenceAndChat(){
   updateMsgBadge();
 }
 
+// 선생님 쪽지가 오면 화면 위에 "업데이트 새로고침" 안내처럼 알림 바를 띄운다 (확인을 누르면 대화창이 열리고 바는 사라짐)
+function showMsgNotice(){
+  if(document.getElementById('msgNoticeBar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'msgNoticeBar';
+  bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:300;background:#c5a028;color:#fff;font-weight:700;text-align:center;padding:10px 16px;';
+  bar.innerHTML = '💬 선생님이 쪽지를 보냈어요. <button type="button" style="margin-left:8px;padding:4px 12px;font-weight:700;cursor:pointer;">확인</button>';
+  bar.querySelector('button').onclick = () => { bar.remove(); el('msgOpenBtn').click(); };
+  document.body.appendChild(bar);
+}
+function hideMsgNotice(){ const b = document.getElementById('msgNoticeBar'); if(b) b.remove(); }
 function updateMsgBadge(){
   const badge = el('msgUnreadBadge');
+  if(unreadIncomingCount <= 0) hideMsgNotice();
   if(unreadIncomingCount > 0){
     badge.textContent = unreadIncomingCount;
     badge.classList.remove('hidden');
