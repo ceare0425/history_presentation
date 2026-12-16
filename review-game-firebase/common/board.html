@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>상식 탑 오르기 - 전광판</title>
+<style>
+  :root{
+    --sky-top:#0b1a3a; --sky-mid:#1e3c72; --sky-low:#3f6ea5; --sky-horizon:#f2a65a; --sky-glow:#ffd98a;
+    --gold:#f2d27a; --gold-dark:#c5a028;
+    --panel:rgba(255,255,255,.07); --line:rgba(255,255,255,.15);
+  }
+  *{box-sizing:border-box;}
+  html,body{ height:100%; margin:0; }
+  body{
+    font-family:'Malgun Gothic','Pretendard',-apple-system,sans-serif;
+    background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-mid) 42%,var(--sky-low) 66%,var(--sky-horizon) 90%,var(--sky-glow) 100%);
+    color:#fff; overflow:hidden; display:flex; flex-direction:column; height:100vh; position:relative;
+  }
+
+  .sky-layer{ position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:0; }
+  .star{ position:absolute; width:2px; height:2px; background:#fff; border-radius:50%; animation:twinkle 3.4s ease-in-out infinite; }
+  @keyframes twinkle{ 0%,100%{opacity:.15;} 50%{opacity:.95;} }
+  .cloud{
+    position:absolute; border-radius:50%; background:rgba(255,255,255,.55); filter:blur(7px);
+    animation-name:drift; animation-timing-function:linear; animation-iteration-count:infinite;
+  }
+  @keyframes drift{ from{ transform:translateX(-16vw); } to{ transform:translateX(116vw); } }
+  .sun{
+    position:absolute; left:50%; bottom:14%; transform:translateX(-50%); width:150px; height:150px; border-radius:50%;
+    background:radial-gradient(circle,#fff8e2,#ffd98a 55%,rgba(255,217,138,0) 72%);
+    box-shadow:0 0 90px 45px rgba(255,217,138,.3); animation:sunpulse 4.5s ease-in-out infinite;
+  }
+  @keyframes sunpulse{ 0%,100%{opacity:.8;} 50%{opacity:1;} }
+  .mountains{ position:absolute; left:0; right:0; bottom:56px; height:36vh; z-index:1; }
+  .mountains svg{ width:100%; height:100%; display:block; }
+
+  header{
+    position:relative; z-index:2;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 32px; border-bottom:1px solid var(--line);
+  }
+  header h1{ margin:0; font-size:2rem; text-shadow:0 2px 8px rgba(0,0,0,.4); }
+  .status{ display:flex; align-items:center; gap:20px; }
+  .bgm-btn{
+    padding:6px 14px; border-radius:999px; font-weight:800; font-size:.85rem;
+    border:1px solid var(--line); background:rgba(255,255,255,.12); color:#fff; cursor:pointer;
+  }
+  .bgm-btn.muted{ opacity:.55; }
+  /* 유튜브 BGM 플레이어: 화면 밖에 두고 소리만 재생 */
+  #ytBgmHost{ position:fixed; left:-9999px; top:0; width:320px; height:180px; pointer-events:none; }
+  .pill{ padding:6px 16px; border-radius:999px; font-weight:800; font-size:1rem; }
+  .pill.idle{ background:#4a5a7a; }
+  .pill.running{ background:#2e9e5b; }
+  .pill.ended{ background:#d9534f; }
+  .timer{ font-size:2.4rem; font-weight:900; font-variant-numeric:tabular-nums; color:var(--gold); text-shadow:0 2px 10px rgba(0,0,0,.5); }
+
+  main{ position:relative; z-index:2; flex:1; display:grid; grid-template-columns:280px 1fr; gap:0; overflow:hidden; }
+
+  .leaderboard{ padding:20px; border-right:1px solid var(--line); overflow-y:auto; background:rgba(10,20,45,.25); backdrop-filter:blur(2px); }
+  .leaderboard h2{ font-size:1rem; opacity:.8; margin:0 0 14px; letter-spacing:.05em; }
+  .lb-row{
+    display:flex; align-items:center; gap:10px; padding:10px 8px; border-radius:10px; margin-bottom:6px;
+    background:var(--panel); transition:background .3s ease;
+  }
+  .lb-row.rank1{ background:linear-gradient(90deg,rgba(242,210,122,.4),rgba(242,210,122,.08)); box-shadow:0 0 16px rgba(242,210,122,.25); }
+  .lb-medal{ width:28px; text-align:center; font-size:1.2rem; }
+  .lb-name{ flex:1; font-weight:700; font-size:1.02rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lb-floor{ font-weight:900; color:var(--gold); }
+  /* ⚔️ 라이벌 대진표 (개인전 + 라이벌 짝이 있을 때 순위 대신 표시) */
+  .rv-row{ display:flex; align-items:center; gap:6px; padding:8px 8px; border-radius:10px; margin-bottom:6px; background:var(--panel); font-size:.92rem; }
+  .rv-side{ flex:1; min-width:0; display:flex; flex-direction:column; opacity:.75; }
+  .rv-side.right{ text-align:right; }
+  .rv-side.win{ opacity:1; }
+  .rv-side .nm{ font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rv-side .fl{ font-weight:900; color:#cfd8ea; }
+  .rv-side.win .fl{ color:var(--gold); }
+  .rv-vs{ flex:0 0 auto; font-size:.8rem; font-weight:900; opacity:.7; }
+  .rv-note{ font-size:.72rem; opacity:.6; margin:-2px 0 8px 4px; }
+  .rival-results{ display:flex; flex-wrap:wrap; gap:8px 14px; justify-content:center; margin-top:1.4rem; z-index:1; max-width:1100px; font-size:.9rem; }
+  .rival-results:empty{ display:none; }
+  .rival-results .rr{ background:rgba(255,255,255,.12); border-radius:999px; padding:6px 14px; }
+  .rival-results .rr b{ color:var(--gold); }
+
+  .tower-area{ position:relative; overflow-x:auto; overflow-y:hidden; padding:0 20px; display:flex; align-items:flex-end; grid-column:2; grid-row:1; }
+  .tower-track{ position:relative; display:flex; align-items:flex-end; gap:26px; height:100%; padding-bottom:56px; padding-top:20px; }
+
+  .climber{
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; width:58px; flex:0 0 auto;
+    position:relative;
+  }
+  /* ⚔️ 라이벌전: 짝끼리 바짝 붙이고 짝과 짝 사이는 넓게 */
+  .climber.rv-pair-start{ margin-left:34px; }
+  .climber.rv-mate{ margin-left:-18px; }
+  .climber .crown-badge{
+    font-size:1.05rem; line-height:1; height:1.05rem; margin-bottom:1px;
+    opacity:0; transform:translateY(0) scale(.6); transition:opacity .2s, transform .2s;
+  }
+  .climber.leader .crown-badge{
+    opacity:1; transform:scale(1); animation:crownBob 1.2s ease-in-out infinite;
+  }
+  @keyframes crownBob{
+    0%,100%{ transform:translateY(0) rotate(-6deg) scale(1); }
+    50%{ transform:translateY(-4px) rotate(6deg) scale(1); }
+  }
+  .climber .avatar-wrap{ position:relative; }
+  .climber .avatar-wrap::before{
+    content:''; position:absolute; left:50%; top:50%; width:0; height:0; border-radius:50%;
+    background:radial-gradient(circle, rgba(255,150,40,.9), rgba(255,80,0,.55) 55%, rgba(255,80,0,0) 76%);
+    transform:translate(-50%,-50%); opacity:0; pointer-events:none; z-index:-1;
+    transition:opacity .25s;
+  }
+  .climber.onfire .avatar-wrap::before{
+    width:50px; height:50px; opacity:1; animation:fireHalo .9s ease-in-out infinite;
+  }
+  @keyframes fireHalo{
+    0%,100%{ transform:translate(-50%,-50%) scale(.85); }
+    50%{ transform:translate(-50%,-50%) scale(1.15); }
+  }
+  .climber .fire-badge{
+    position:absolute; left:100%; top:-4px; margin-left:1px; font-size:.95rem;
+    opacity:0; pointer-events:none;
+  }
+  .climber.onfire .fire-badge{
+    opacity:1; animation:fireFlicker .5s ease-in-out infinite alternate;
+  }
+  @keyframes fireFlicker{
+    from{ transform:scale(.85) rotate(-6deg); }
+    to{ transform:scale(1.05) rotate(6deg); }
+  }
+  .climber .avatar{
+    font-size:1.8rem; margin-bottom:4px; filter:drop-shadow(0 4px 6px rgba(0,0,0,.4));
+    transform-origin:center bottom;
+  }
+  .climber .avatar.pet{ line-height:0; }
+  .climber .avatar.pet canvas{ width:60px; height:60px; image-rendering:pixelated; image-rendering:crisp-edges; display:block; }
+  .climber.leveling .avatar{ animation:levelPop .6s ease; }
+  @keyframes levelPop{
+    0%{ transform:scale(1) translateY(0); }
+    35%{ transform:scale(1.55) translateY(-16px); filter:drop-shadow(0 0 12px #ffe9a8); }
+    100%{ transform:scale(1) translateY(0); }
+  }
+  .climber.sad .avatar{ animation:climberSad .7s ease; }
+  @keyframes climberSad{
+    0%{ transform:translateY(0) rotate(0deg) scale(1); }
+    20%{ transform:translateY(4px) rotate(-8deg) scale(.95); }
+    40%{ transform:translateY(7px) rotate(8deg) scale(.92); }
+    60%{ transform:translateY(7px) rotate(-6deg) scale(.92); }
+    100%{ transform:translateY(0) rotate(0deg) scale(1); }
+  }
+  /* 높이가 모자라면 이름·층수·캐릭터는 그대로 두고 기둥만 줄어들게 (이름이 눌려 잘리지 않도록) */
+  .climber > *{ flex-shrink:0; }
+  .climber > .col{ flex-shrink:1; }
+  .climber .col{
+    width:18px; border-radius:6px 6px 0 0; position:relative; overflow:hidden;
+    background:
+      repeating-linear-gradient(180deg, rgba(255,255,255,.35) 0px, rgba(255,255,255,.35) 2px, transparent 2px, transparent 13px),
+      linear-gradient(180deg,var(--team-color,var(--gold)),var(--team-color,var(--gold-dark)));
+    background-size:100% 26px, 100% 100%;
+    box-shadow:0 0 10px rgba(242,210,122,.5);
+    transition:height .5s cubic-bezier(.34,1.56,.64,1);
+    animation:rungs 1.8s linear infinite;
+  }
+
+  .bonus-banner{
+    display:none; position:relative; z-index:3; text-align:center; font-weight:900; font-size:1.4rem;
+    padding:10px; margin:0; color:#3a2c05;
+    background:linear-gradient(90deg,#ffe08a,#ffc857);
+    animation:bonusPulseBoard 1s ease-in-out infinite;
+  }
+  .bonus-banner.show{ display:block; }
+  @keyframes bonusPulseBoard{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.015); } }
+
+  #festivalBanner{ background:linear-gradient(90deg,#ffe08a,#a6e8ff,#ffd0f0); }
+  .items-mode-badge{
+    padding:5px 14px; border-radius:999px; font-weight:800; font-size:.85rem;
+    background:rgba(255,255,255,.14); border:1px solid var(--line);
+  }
+  .item-toasts{
+    position:fixed; top:64px; left:50%; transform:translateX(-50%); z-index:40;
+    display:flex; flex-direction:column; gap:6px; align-items:center; pointer-events:none;
+  }
+  .item-toast{
+    background:rgba(8,16,38,.86); border:1px solid rgba(255,255,255,.28); color:#fff;
+    padding:9px 20px; border-radius:999px; font-weight:800; font-size:1.1rem;
+    box-shadow:0 8px 24px rgba(0,0,0,.45); animation:itemToast 3s ease forwards; white-space:nowrap;
+  }
+  .item-toast.overtake{
+    background:linear-gradient(90deg,#b3421f,#e8632b); border-color:rgba(255,214,150,.75);
+    font-size:1.3rem; box-shadow:0 8px 28px rgba(232,99,43,.5);
+  }
+  @keyframes itemToast{
+    0%{ opacity:0; transform:translateY(-12px) scale(.9); }
+    12%{ opacity:1; transform:translateY(0) scale(1); }
+    78%{ opacity:1; }
+    100%{ opacity:0; transform:translateY(-6px); }
+  }
+  .climber .fx-badge{
+    position:absolute; top:-28px; left:50%; transform:translateX(-50%);
+    font-size:1.4rem; z-index:4; animation:fxBadge 1s ease-in-out infinite;
+  }
+  @keyframes fxBadge{ 0%,100%{ transform:translateX(-50%) translateY(0); } 50%{ transform:translateX(-50%) translateY(-6px); } }
+  .climber.fx-fog .avatar{ filter:blur(3px); }
+  .climber.fx-earthquake .avatar{ animation:eqShakeBoard .3s ease-in-out infinite; }
+  @keyframes eqShakeBoard{
+    0%,100%{ transform:translate(0,0); }
+    25%{ transform:translate(-3px,2px); }
+    50%{ transform:translate(3px,-2px); }
+    75%{ transform:translate(-2px,-2px); }
+  }
+  .team-fx{ position:relative; animation:teamFxShake .5s ease-in-out 0s 4; }
+  @keyframes teamFxShake{ 0%,100%{ transform:translateX(0); } 25%{ transform:translateX(-7px); } 75%{ transform:translateX(7px); } }
+  .team-fx-badge{ position:absolute; top:8px; left:50%; transform:translateX(-50%); font-size:2.2rem; z-index:6; pointer-events:none; animation:fxBadge 1s ease-in-out infinite; }
+
+  .team-scorebar{
+    display:none; gap:14px; padding:8px 32px; position:relative; z-index:2; flex-wrap:wrap;
+    border-bottom:1px solid var(--line); background:rgba(10,20,45,.2);
+  }
+  .team-scorebar.show{ display:flex; }
+  .team-chip{
+    display:flex; align-items:center; gap:8px; padding:6px 14px; border-radius:999px;
+    font-weight:800; font-size:.95rem; background:rgba(255,255,255,.1);
+  }
+  .team-chip .tfloor{ color:var(--gold); }
+  .team-chip.leading{ box-shadow:0 0 0 2px var(--gold); }
+
+  .team-winner{ font-size:1.4rem; font-weight:800; color:#fff; margin:-1.4rem 0 1.8rem; text-shadow:0 2px 8px rgba(0,0,0,.5); z-index:1; }
+
+  /* ── 팀전 대형화면 아레나 (개인 탑 대신 표시) ── */
+  .team-arena{
+    grid-column:2; grid-row:1; position:relative; z-index:2; overflow:hidden;
+    padding:28px 40px 60px; display:flex; flex-direction:column; justify-content:center; gap:26px;
+  }
+  /* 줄다리기 (2팀) */
+  .tug{ display:flex; flex-direction:column; gap:20px; }
+  .tug-ends{ display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+  .tug-end{ display:flex; flex-direction:column; gap:10px; max-width:46%; }
+  .tug-end.right{ align-items:flex-end; text-align:right; }
+  .tug-team{ font-size:1.9rem; font-weight:900; text-shadow:0 2px 10px rgba(0,0,0,.5); white-space:nowrap; }
+  .tug-team .tug-floor{ color:var(--gold); }
+  .tug-bar{
+    position:relative; height:104px; border-radius:16px; overflow:hidden;
+    background:rgba(255,255,255,.07); box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);
+    transition:box-shadow .4s ease;
+  }
+  .tug-fill{ position:absolute; top:0; bottom:0; transition:width .6s cubic-bezier(.34,1.4,.64,1); }
+  .tug-fill.left{ left:0; background:linear-gradient(90deg, var(--cl,#888) 0%, rgba(255,255,255,0) 100%); }
+  .tug-fill.right{ right:0; background:linear-gradient(270deg, var(--cr,#888) 0%, rgba(255,255,255,0) 100%); }
+  .tug-rope{
+    position:absolute; left:2%; right:2%; top:50%; height:8px; transform:translateY(-50%); border-radius:4px;
+    background:repeating-linear-gradient(90deg,#e2caa0 0 16px,#b7995f 16px 24px);
+  }
+  .tug-knot{
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:3rem; line-height:1;
+    filter:drop-shadow(0 4px 8px rgba(0,0,0,.55)); transition:left .6s cubic-bezier(.34,1.4,.64,1);
+  }
+  .tug-bar.lead-left{ box-shadow:inset 0 0 0 3px var(--cl,#888), 0 0 30px rgba(255,255,255,.15); }
+  .tug-bar.lead-right{ box-shadow:inset 0 0 0 3px var(--cr,#888), 0 0 30px rgba(255,255,255,.15); }
+  /* 땅따먹기 (3팀 이상) — 색깔 네모 */
+  .terr{
+    display:flex; height:72%; min-height:280px; border-radius:18px; overflow:hidden;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);
+  }
+  .terr-seg{
+    position:relative; flex-basis:0; flex-grow:1; min-width:70px; overflow:hidden;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+    padding:20px 12px; color:#fff;
+    border-right:2px solid rgba(0,0,0,.28); transition:flex-grow .6s cubic-bezier(.34,1.3,.64,1);
+  }
+  .terr-seg:last-child{ border-right:none; }
+  .terr-seg.leader{ box-shadow:inset 0 0 0 4px #fff, inset 0 0 60px rgba(255,255,255,.28); }
+  .terr-name{ font-size:1.5rem; font-weight:900; text-shadow:0 2px 8px rgba(0,0,0,.55); white-space:nowrap; }
+  .terr-score{ font-size:2.5rem; font-weight:900; text-shadow:0 2px 8px rgba(0,0,0,.55); }
+
+  .hidden{ display:none !important; }
+  @keyframes rungs{ from{ background-position:0 0, 0 0; } to{ background-position:0 26px, 0 0; } }
+  .climber .base{
+    margin-top:6px; font-size:.72rem; text-align:center; max-width:64px; overflow:hidden; text-overflow:ellipsis;
+    white-space:nowrap; opacity:.9;
+  }
+  /* 🏅 대표 칭호 (학생이 칭호 도감에서 고른 것) */
+  .climber .ptitle{ font-size:.62rem; font-weight:800; text-align:center; width:96px; line-height:1.15; margin-bottom:2px; text-shadow:0 1px 3px rgba(0,0,0,.6); word-break:keep-all; }
+  .climber .ptitle:empty{ display:none; }
+  .lb-title{ display:block; font-size:.7rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .climber .floorno{ font-size:.7rem; color:var(--gold); font-weight:700; text-shadow:0 1px 3px rgba(0,0,0,.5); }
+
+  .popup{
+    position:absolute; top:-6px; left:50%; transform:translateX(-50%);
+    font-size:.85rem; font-weight:800; color:#ffe9a8; text-shadow:0 1px 4px rgba(0,0,0,.6);
+    pointer-events:none; animation:floatUp .9s ease-out forwards;
+  }
+  @keyframes floatUp{
+    0%{ opacity:1; transform:translate(-50%,0); }
+    100%{ opacity:0; transform:translate(-50%,-34px); }
+  }
+
+  .ground{
+    position:absolute; left:0; right:0; bottom:0; height:56px; z-index:1;
+    background:linear-gradient(180deg,#3d2b1a,#2a1c10); border-top:4px solid #5c4326;
+  }
+
+  .empty-msg{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:1.4rem; opacity:.6; z-index:2; }
+
+  footer{ position:relative; z-index:2; text-align:center; padding:8px; font-size:.75rem; opacity:.5; }
+
+  .end-overlay{
+    position:fixed; inset:0; z-index:50; display:none; flex-direction:column; align-items:center; justify-content:center;
+    background:radial-gradient(circle at 50% 32%, rgba(40,70,130,.55), rgba(6,14,32,.94) 72%);
+    text-align:center; overflow:hidden;
+  }
+  .end-overlay.show{ display:flex; animation:overlayFade .5s ease; }
+  @keyframes overlayFade{ from{ opacity:0; } to{ opacity:1; } }
+
+  .end-title{
+    font-size:3rem; font-weight:900; margin:0 0 2.2rem; color:var(--gold);
+    text-shadow:0 4px 24px rgba(0,0,0,.6); animation:titlePop .7s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes titlePop{ 0%{ transform:scale(.4); opacity:0; } 100%{ transform:scale(1); opacity:1; } }
+
+  .podium{ display:flex; align-items:flex-end; gap:28px; z-index:1; }
+  .podium .place{ display:flex; flex-direction:column; align-items:center; width:150px; }
+  .podium .place .crown{ font-size:2.4rem; margin-bottom:8px; animation:crownBounce 1.1s ease-in-out infinite; }
+  @keyframes crownBounce{ 0%,100%{ transform:translateY(0) rotate(-6deg); } 50%{ transform:translateY(-8px) rotate(6deg); } }
+  .podium .place .pname{
+    font-weight:800; font-size:1.15rem; margin-bottom:2px; max-width:145px; overflow:hidden;
+    text-overflow:ellipsis; white-space:nowrap;
+  }
+  .podium .place .pfloor{ font-weight:900; color:var(--gold); margin-bottom:10px; }
+  .podium .stand{
+    width:100%; border-radius:10px 10px 0 0; display:flex; align-items:flex-start; justify-content:center;
+    padding-top:10px; font-size:2rem; font-weight:900; color:#3a2c05;
+    background:linear-gradient(180deg,var(--gold),var(--gold-dark)); box-shadow:0 0 30px rgba(242,210,122,.4);
+    animation:standRise .6s cubic-bezier(.34,1.56,.64,1) backwards;
+  }
+  @keyframes standRise{ from{ transform:scaleY(0); transform-origin:bottom; opacity:0; } to{ transform:scaleY(1); opacity:1; } }
+  .podium .place.p1{ order:2; } .podium .place.p2{ order:1; } .podium .place.p3{ order:3; }
+  .podium .place.p1 .stand{ height:170px; animation-delay:.15s; }
+  .podium .place.p2 .stand{ height:120px; animation-delay:.3s; }
+  .podium .place.p3 .stand{ height:90px; animation-delay:.45s; }
+  .podium .place.p1 .pname{ font-size:1.5rem; }
+  .podium .place.p1 .pfloor{ font-size:1.3rem; }
+
+  .confetti-piece{
+    position:absolute; top:-5vh; width:10px; height:16px; opacity:.9;
+    animation-name:confettiFall; animation-timing-function:linear; animation-fill-mode:forwards;
+  }
+  @keyframes confettiFall{
+    from{ transform:translateY(0) rotate(0deg); }
+    to{ transform:translateY(112vh) rotate(600deg); }
+  }
+  .end-hint{ margin-top:2.4rem; font-size:.95rem; opacity:.65; }
+
+  .title-badges{ display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:1.6rem; z-index:1; max-width:900px; }
+  .title-badge{
+    display:flex; align-items:center; gap:8px; padding:8px 16px; border-radius:999px;
+    background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.22);
+    font-weight:700; font-size:.95rem; backdrop-filter:blur(2px);
+  }
+  .title-badge .tb-emoji{ font-size:1.15rem; }
+  .title-badge .tb-label{ opacity:.85; }
+  .title-badge .tb-name{ color:var(--gold); font-weight:900; }
+  .title-badge .tb-detail{ opacity:.7; font-size:.85rem; }
+  /* 보스 레이드 화면 (전광판 전체를 덮는다) */
+  .raid-frame{ position:fixed; inset:0; width:100vw; height:100vh; border:0; z-index:500; background:#06060b; }
+  .raid-frame.hidden{ display:none; }
+
+  /* ── 📱 휴대폰 화면 (세로) — 큰 화면 배치는 그대로, 좁을 때만 탑을 위·순위를 아래로 ── */
+  @media (max-width:760px) and (orientation:portrait){
+    body{ height:100dvh; }
+    /* 첫 줄: 제목 + 남은 시간, 둘째 줄: 상태 배지들 */
+    header{ flex-wrap:wrap; gap:6px 8px; padding:8px 14px; }
+    header h1{ font-size:1.2rem; flex:1 0 calc(100% - 120px); order:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .status{ display:contents; }
+    .timer{ order:1; }
+    .items-mode-badge, .bgm-btn, .pill{ order:2; }
+    .bgm-btn, .items-mode-badge{ padding:4px 10px; font-size:.75rem; }
+    .pill{ padding:4px 10px; font-size:.82rem; }
+    .timer{ font-size:1.5rem; }
+    .bonus-banner{ font-size:1rem; padding:7px; }
+    .team-scorebar{ gap:8px; padding:6px 12px; }
+    .team-chip{ padding:4px 10px; font-size:.82rem; }
+    .item-toasts{ top:96px; width:94vw; }
+    .item-toast{ white-space:normal; text-align:center; font-size:.9rem; padding:7px 14px; border-radius:16px; }
+    .item-toast.overtake{ font-size:1rem; }
+
+    main{ grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) auto; }
+    .tower-area, .team-arena{ grid-column:1; grid-row:1; }
+    .leaderboard{
+      grid-column:1; grid-row:2; max-height:32dvh; padding:10px 12px;
+      border-right:none; border-top:1px solid var(--line); background:rgba(10,20,45,.55);
+    }
+    .leaderboard h2{ margin:0 0 8px; font-size:.9rem; }
+    .lb-row{ padding:7px 8px; margin-bottom:4px; }
+    .lb-name{ font-size:.95rem; }
+
+    /* 개인전 탑: 세로 기둥 대신 가로 막대 — 왼쪽에 이름이 위에서 아래로, 막대는 오른쪽으로 자란다 */
+    main:has(#towerArea:not(.hidden)) .leaderboard{ display:none; }   /* 막대 목록이 곧 순위라 겹치는 순위 칸은 숨김 */
+    .tower-area{ display:block; overflow-x:hidden; overflow-y:auto; padding:10px 12px 16px; background:rgba(10,20,45,.45); }
+    .tower-area .ground{ display:none; }
+    .tower-track{ flex-direction:column; align-items:stretch; gap:6px; height:auto; padding:0; }
+    .climber{ flex-direction:row; align-items:center; justify-content:flex-start; width:auto; height:auto; gap:5px; padding:3px 0; }
+    .climber.rv-pair-start{ margin-left:0; margin-top:14px; }
+    .climber.rv-mate{ margin-left:0; margin-top:-4px; }
+    .climber .base{ order:0; flex:0 0 66px; max-width:none; margin:0 3px 0 0; text-align:right; font-size:.88rem; font-weight:700; opacity:1; }
+    .climber .col{
+      order:1; flex:0 0 auto; height:18px; border-radius:0 6px 6px 0;
+      background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,.35) 0px, rgba(255,255,255,.35) 2px, transparent 2px, transparent 13px),
+        linear-gradient(90deg,var(--team-color,var(--gold-dark)),var(--team-color,var(--gold)));
+      background-size:26px 100%, 100% 100%;
+      transition:width .5s cubic-bezier(.34,1.56,.64,1);
+      animation:rungsSide 1.8s linear infinite;
+    }
+    .climber .avatar-wrap{ order:2; display:flex; align-items:center; }
+    .climber .fire-badge{ position:static; margin:0 0 0 1px; display:none; }
+    .climber.onfire .fire-badge{ display:block; }
+    .climber .avatar{ font-size:1.35rem; margin:0; }
+    .climber .avatar.pet canvas{ width:34px; height:34px; }
+    .climber.onfire .avatar-wrap::before{ width:38px; height:38px; }
+    .climber .crown-badge{ order:3; margin:0; }
+    .climber:not(.leader) .crown-badge{ display:none; }
+    .climber .floorno{ order:4; font-size:.9rem; font-weight:900; margin-left:2px; }
+    .climber .ptitle{ display:none; }
+    .climber .fx-badge{ top:50%; left:auto; right:0; transform:translateY(-50%); animation:none; }
+    @keyframes rungsSide{ from{ background-position:0 0, 0 0; } to{ background-position:26px 0, 0 0; } }
+    .sun{ width:90px; height:90px; }
+
+    .team-arena{ padding:16px 14px 64px; gap:16px; }
+    .tug-team{ font-size:1.15rem; white-space:normal; }
+    .tug-bar{ height:72px; }
+    .tug-knot{ font-size:2.1rem; }
+    .terr{ height:auto; flex:1; min-height:180px; }
+    .terr-seg{ min-width:44px; padding:12px 4px; }
+    .terr-name{ font-size:.95rem; white-space:normal; text-align:center; word-break:keep-all; }
+    .terr-score{ font-size:1.5rem; }
+
+    footer{ display:none; }
+
+    .end-overlay{ justify-content:flex-start; overflow-y:auto; padding:8dvh 12px 24px; }
+    .end-title{ font-size:1.6rem; margin:0 0 1.4rem; }
+    .team-winner{ font-size:1.1rem; margin:-.6rem 0 1.2rem; }
+    .podium{ gap:8px; }
+    .podium .place{ width:29vw; }
+    .podium .place .crown{ font-size:1.8rem; }
+    .podium .place .pname{ font-size:.95rem; max-width:29vw; }
+    .podium .place.p1 .pname{ font-size:1.1rem; }
+    .podium .place.p1 .pfloor{ font-size:1.05rem; }
+    .podium .stand{ font-size:1.5rem; }
+    .podium .place.p1 .stand{ height:120px; }
+    .podium .place.p2 .stand{ height:88px; }
+    .podium .place.p3 .stand{ height:64px; }
+    .title-badge{ padding:6px 12px; font-size:.82rem; }
+    .end-hint{ margin-top:1.4rem; font-size:.82rem; }
+  }
+
+  /* ── 📱 휴대폰 가로 — 높이가 낮으니 머리줄·순위 칸을 줄인다 ── */
+  @media (max-height:500px) and (orientation:landscape){
+    body{ height:100dvh; }
+    header{ padding:6px 16px; }
+    header h1{ font-size:1.15rem; }
+    .timer{ font-size:1.4rem; }
+    .pill{ padding:3px 10px; font-size:.8rem; }
+    .bgm-btn, .items-mode-badge{ padding:3px 10px; font-size:.75rem; }
+    .bonus-banner{ font-size:.95rem; padding:5px; }
+    .item-toasts{ top:48px; }
+    main{ grid-template-columns:200px 1fr; }
+    .leaderboard{ padding:10px; }
+    .leaderboard h2{ margin:0 0 8px; }
+    .lb-row{ padding:6px 8px; margin-bottom:4px; }
+    .tower-track{ padding-top:8px; }
+    .climber .ptitle{ display:none; }
+    .team-arena{ padding:12px 20px 64px; gap:12px; }
+    .tug-bar{ height:64px; }
+    .terr{ height:auto; flex:1; min-height:0; }
+    footer{ display:none; }
+    .end-overlay{ justify-content:flex-start; overflow-y:auto; padding:16px 12px; }
+    .end-title{ font-size:1.6rem; margin:0 0 1rem; }
+    .podium .place.p1 .stand{ height:90px; }
+    .podium .place.p2 .stand{ height:66px; }
+    .podium .place.p3 .stand{ height:48px; }
+    .end-hint{ margin-top:1rem; }
+  }
+</style>
+</head>
+<body>
+<iframe id="raidFrame" class="raid-frame hidden" title="보스 레이드" allow="autoplay"></iframe>
+
+<div class="sky-layer" id="skyLayer">
+  <div class="sun"></div>
+  <div class="mountains">
+    <svg viewBox="0 0 1000 200" preserveAspectRatio="none">
+      <polygon points="0,200 0,120 140,40 260,110 380,55 520,130 650,60 780,115 900,70 1000,120 1000,200" fill="#16264d" opacity="0.55"></polygon>
+      <polygon points="0,200 0,150 180,90 320,140 460,85 600,150 760,95 900,145 1000,110 1000,200" fill="#1f3560" opacity="0.75"></polygon>
+    </svg>
+  </div>
+</div>
+
+<header>
+  <h1>💡 상식</h1>
+  <div class="status">
+    <span class="items-mode-badge hidden" id="itemsModeBadge"></span>
+    <button class="bgm-btn muted" id="bgmToggle" type="button">🔊 배경음</button>
+    <span class="pill idle" id="statusPill">대기중</span>
+    <span class="timer" id="timerVal">--:--</span>
+  </div>
+</header>
+
+<div id="ytBgmHost" aria-hidden="true"></div>
+
+<div class="bonus-banner" id="bonusBanner">🔥 2배 찬스! 남은 시간 <span id="bonusRemain"></span>초</div>
+<div class="bonus-banner" id="festivalBanner">🌈 <span id="festivalWho"></span>축제! 남은 시간 <span id="festivalRemain"></span>초 · <span id="festivalScope">모두</span> 2배</div>
+<div class="item-toasts" id="itemToasts"></div>
+<div class="team-scorebar" id="teamScoreBar"></div>
+
+<main>
+  <div class="leaderboard">
+    <h2 id="lbTitle">🏆 순위</h2>
+    <div id="lbList"></div>
+  </div>
+  <div class="tower-area" id="towerArea">
+    <div class="ground"></div>
+    <div class="tower-track" id="towerTrack"></div>
+    <div class="empty-msg" id="emptyMsg">학생들이 접속하면 여기에 나타납니다</div>
+  </div>
+  <div class="team-arena hidden" id="teamArena"></div>
+</main>
+
+<footer>play.html 주소로 학생들이 접속합니다 (어느 네트워크에서든 가능)</footer>
+
+<div class="end-overlay" id="endOverlay">
+  <div class="confetti-layer" id="confettiLayer" style="position:absolute; inset:0; pointer-events:none;"></div>
+  <div class="end-title">🎉 게임 종료! 축하합니다 🎉</div>
+  <div class="team-winner hidden" id="teamWinner"></div>
+  <div class="podium" id="podium"></div>
+  <div class="title-badges" id="titleBadges"></div>
+  <div class="rival-results" id="rivalResults"></div>
+  <div class="end-hint">다음 라운드를 시작하면 이 화면은 사라집니다</div>
+</div>
+
+<script type="module">
+import { roomRef, ref, db, update, onValue, serverNow, fmtTime, escapeHtml, rankedPlayers, teamInfo, teamStandings, activeBonus, ITEMS, ITEM_FX_MS, TEAM_OPTIONS, sweepOfflinePlayers, autoResetIfStale, watchForUpdate } from '../shared/lib.js?v=20261204a';
+import { RARITY } from '../shared/titles.js?v=20261130c';
+import { petCanvas, updatePetCanvas } from '../shared/pets.js?v=20261212a';
+
+const ROOM = 'common';
+const el = (id) => document.getElementById(id);
+const MEDALS = ['🥇','🥈','🥉'];
+const lastFloor = {};
+const lastWrong = {};
+const climberEls = {};
+
+let roundState = { status:'idle', end_time:null, duration_sec:420, bonus:[], team_mode:false, team_count:4, items_mode:'off' };
+
+// 진행 단위: 개인전=탑 오르기(층), 2팀=줄다리기(cm), 3팀 이상=땅따먹기(평)
+function unitLabel(){
+  if(roundState && roundState.team_mode) return Number(roundState.team_count) === 2 ? 'cm' : '평';
+  return '층';
+}
+let playersObj = {};
+let prevEffective = null;
+let prevBonusActive = false;
+let festivalUntil = 0;
+let festivalBy = '';
+let festivalScopeLabel = '모두';   // 팀전 축제면 해당 팀 이름
+
+// ── 추월 알림 상태 ──────────────────────────────
+let prevRank = {};            // 지난 렌더 순위: 개인전 playerId→등수 / 팀전 teamKey→등수
+let prevRankMode = '';        // 'solo' | 'team' — 모드 바뀌면 비교 초기화
+let lastOvertakeAt = 0;
+const overtakePairAt = new Map();   // 정렬한 'a|b' → { at:마지막 알림 시각, mover:그때 앞선 쪽 key } (같은 쌍 반복 억제 + 방향 전환 감지)
+const OVERTAKE_GLOBAL_CD = 3000;    // 전체 알림 최소 간격
+const OVERTAKE_PAIR_CD = 12000;     // 같은 두 대상 재알림 최소 간격
+let overtakeCounts = {};            // 개인전: playerId → 이번 라운드 추월 횟수 (🔥역전왕 칭호용, 라운드 시작마다 리셋)
+const seenItemEvents = new Set();
+
+// ── 효과음: 외부 파일 없이 Web Audio로 생성 (팡파레 · 알림음) ──
+let audioCtx = null;
+let masterGain = null;
+
+function ensureAudioCtx(){
+  if(audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.5;
+  // 여러 음이 겹쳐도 소리가 찌그러지지 않도록 리미터 역할의 컴프레서를 마지막 단에 건다
+  const compressor = audioCtx.createDynamicsCompressor();
+  compressor.threshold.value = -18;
+  compressor.knee.value = 24;
+  compressor.ratio.value = 8;
+  compressor.attack.value = 0.003;
+  compressor.release.value = 0.25;
+  masterGain.connect(compressor);
+  compressor.connect(audioCtx.destination);
+}
+
+function playTone(freq, startTime, duration, peak, type){
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.0001, startTime);
+  gain.gain.exponentialRampToValueAtTime(peak, startTime + 0.05);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  osc.connect(gain); gain.connect(masterGain);
+  osc.start(startTime);
+  osc.stop(startTime + duration + 0.05);
+}
+
+// 게임 종료 · 1등 발표 팡파레 (상승 아르페지오 + 마무리 화음)
+function playFanfare(){
+  ensureAudioCtx();
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  const t0 = audioCtx.currentTime + 0.05;
+  const notes = [523.25, 659.25, 783.99, 1046.50]; // C5 E5 G5 C6
+  notes.forEach((f,i)=>{
+    playTone(f, t0 + i*0.12, 0.35, 0.5, 'triangle');
+  });
+  const chordTime = t0 + notes.length*0.12 + 0.05;
+  [783.99, 987.77, 1174.66, 1567.98].forEach(f=>{ // G5 B5 D6 G6
+    playTone(f, chordTime, 1.1, 0.4, 'sawtooth');
+  });
+}
+
+// 2배 찬스 발동 알림음 (짧은 상승 두 음)
+function playBonusChime(){
+  ensureAudioCtx();
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  const t0 = audioCtx.currentTime + 0.02;
+  [880, 1318.51].forEach((f,i)=>{ // A5, E6
+    playTone(f, t0 + i*0.11, 0.3, 0.45, 'triangle');
+  });
+}
+
+// 추월 알림음 (빠른 3음 상승)
+function playOvertakeChime(){
+  ensureAudioCtx();
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  const t0 = audioCtx.currentTime + 0.02;
+  [659.25, 880, 1174.66].forEach((f,i)=>{ // E5 A5 D6
+    playTone(f, t0 + i*0.07, 0.2, 0.4, 'triangle');
+  });
+}
+
+function overtakeToast(text){
+  const box = el('itemToasts');
+  if(!box) return;
+  const d = document.createElement('div');
+  d.className = 'item-toast overtake';
+  d.textContent = text;
+  box.appendChild(d);
+  setTimeout(()=> d.remove(), 3000);
+}
+
+// 지난 렌더 대비 순위가 바뀌었으면 "A, B 제쳤다!" 알림. 개인전은 상위 6위 안에서만.
+// 라이벌 대결 중에는 등수와 상관없이 서로 라이벌인 두 사람 사이의 추월만 알린다.
+function detectOvertakes(players, ranked, effective){
+  if(effective !== 'running'){ prevRank = {}; prevRankMode = ''; overtakePairAt.clear(); return; }
+  const teamOn = !!roundState.team_mode;
+  const mode = teamOn ? 'team' : 'solo';
+
+  const order = teamOn
+    ? teamStandings(players).filter(s=> s.members > 0)
+        .map(s=> ({ key:s.team, name:(teamInfo(s.team)?.label || s.team), score:s.floor }))
+    : ranked.filter(p=> p.name)
+        .map(p=> ({ key:p.id, name:p.name, score:p.floor || 0 }));
+  const cur = {};
+  order.forEach((o,i)=> cur[o.key] = i + 1);
+
+  if(prevRankMode !== mode || Object.keys(prevRank).length === 0){
+    prevRank = cur; prevRankMode = mode; overtakeCounts = {}; return;
+  }
+
+  const now = serverNow();
+  if(now - lastOvertakeAt >= OVERTAKE_GLOBAL_CD){
+    const topLimit = teamOn ? 99 : 6;
+    const rivalPairs = new Set(rivalMatches().map(m=> [m.a.id, m.b.id].sort().join('|')));
+    const rivalOn = rivalPairs.size > 0;
+    let best = null;   // { mover, passed, passedRank, moverRank }
+    for(const o of order){
+      const nr = cur[o.key], orr = prevRank[o.key];
+      if(orr == null || nr >= orr) continue;      // 위로 안 올라갔으면 skip
+      if(!rivalOn && nr > topLimit) continue;     // 상위권 밖은 알림 안 함 (라이벌 대결은 등수 무관)
+      if((o.score || 0) <= 0) continue;           // 0점끼리 스왑 무시
+      for(const q of order){
+        if(q.key === o.key) continue;
+        if(rivalOn && !rivalPairs.has([o.key, q.key].sort().join('|'))) continue;   // 라이벌 대결: 내 라이벌을 제쳤을 때만
+        const pOld = prevRank[q.key], pNew = cur[q.key];
+        if(pOld == null || pNew == null) continue;
+        if(pOld < orr && pNew > nr && (!best || pNew < best.passedRank)){
+          best = { mover:o, passed:q, passedRank:pNew, moverRank:nr };
+        }
+      }
+    }
+    if(best){
+      const pk = [best.mover.key, best.passed.key].sort().join('|');
+      const last = overtakePairAt.get(pk);                        // { at, mover } — 이 쌍의 직전 알림
+      // 직전과 반대 방향으로 다시 앞섰다면(= 순위가 실제로 뒤바뀜) 12초 억제를 건너뛰고
+      // 3초 전체 간격만 두고 바로 알린다. 그래야 순위표는 바뀌었는데 화면엔
+      // 이전 추월 알림만 남아 있는 상황이 생기지 않는다.
+      const reversed = last && last.mover !== best.mover.key;
+      const pairCd = reversed ? OVERTAKE_GLOBAL_CD : OVERTAKE_PAIR_CD;
+      if(!last || now - last.at >= pairCd){
+        overtakePairAt.set(pk, { at: now, mover: best.mover.key });
+        lastOvertakeAt = now;
+        if(!teamOn) overtakeCounts[best.mover.key] = (overtakeCounts[best.mover.key]||0) + 1;
+        const note = best.moverRank === 1 ? ' 선두 등극! 👑' : '';
+        overtakeToast(rivalOn ? `⚔️ ${best.mover.name}, 라이벌 ${best.passed.name} 제쳤다!`
+                              : `🔥 ${best.mover.name}, ${best.passed.name} 제쳤다!${note}`);
+        playOvertakeChime();
+      }
+    }
+  }
+  prevRank = cur; prevRankMode = mode;
+}
+
+// ── 배경음악(BGM): 유튜브 무저작권 브금을 화면 밖 플레이어로 반복 재생 ──
+// 목록에서 세션마다(전광판 열 때마다) 랜덤으로 한 곡을 골라 반복 재생한다.
+const BGM_VIDEO_IDS = ['wjR4ObKmfOU', 'edoeWZuKYc8', 'iCaAWHlkLZs'];
+const BGM_VIDEO_ID = BGM_VIDEO_IDS[Math.floor(Math.random() * BGM_VIDEO_IDS.length)];
+// 보스 레이드 중에는 레이드 전용 곡으로 바꿔 틀고, 레이드를 끄면 원래 곡으로 돌아온다
+// 레이드를 켤 때마다 목록에서 랜덤으로 한 곡을 고른다 (모두 브금브금 BGMBGM)
+const RAID_BGM_VIDEO_IDS = [
+  'aap6-W8NNxY',   // 타격감 좋은 웅장한 음악
+  'ceYtWuWIOoE',   // 도전이 필요할 때 듣는 웅장한 브금
+  'ptyJ0tnwjiI',   // 슈퍼빌런을 위한 테마 등장 음악
+];
+// 곡마다 시작 위치(초). 목록에 없는 곡은 처음(0초)부터 재생
+const BGM_START_SEC = { 'ptyJ0tnwjiI': 170 };   // 2:50부터
+const bgmStart = (id) => BGM_START_SEC[id] || 0;
+const pickRaidBgm = () => RAID_BGM_VIDEO_IDS[Math.floor(Math.random() * RAID_BGM_VIDEO_IDS.length)];
+let raidBgmId = pickRaidBgm();
+let bgmTrackId = BGM_VIDEO_ID;             // 지금 틀어야 할 곡
+const BGM_MUTE_KEY = 'rg_fb_bgm_muted';
+const BGM_VOLUME = 30;                 // 0~100, 교실 스피커 기준 낮게
+let ytPlayer = null, ytReady = false;
+let bgmStarted = false;
+let bgmMuted = localStorage.getItem(BGM_MUTE_KEY) === '1';
+let userGestured = false;
+
+function loadYouTubeApi(){
+  if(window.YT && window.YT.Player){ onYouTubeIframeAPIReady(); return; }
+  window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
+  const s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(s);
+}
+
+function onYouTubeIframeAPIReady(){
+  ytPlayer = new YT.Player('ytBgmHost', {
+    width: '320', height: '180', videoId: BGM_VIDEO_ID,
+    playerVars: {
+      autoplay: 0, controls: 0, disablekb: 1, fs: 0, modestbranding: 1,
+      playsinline: 1, rel: 0, loop: 1, playlist: BGM_VIDEO_ID,
+    },
+    events: {
+      onReady: () => {
+        ytReady = true;
+        ytPlayer.setVolume(BGM_VOLUME);
+        if(bgmMuted) ytPlayer.mute();
+        if(bgmTrackId !== BGM_VIDEO_ID) ytPlayer.cueVideoById({ videoId: bgmTrackId, startSeconds: bgmStart(bgmTrackId) });   // 플레이어가 준비되기 전에 레이드가 켜진 경우
+        updateBgmBtn();
+        if(userGestured) startBgm();
+      },
+      onStateChange: (e) => {
+        // 곡이 끝나면 그 곡의 시작 위치부터 다시
+        if(e.data === YT.PlayerState.ENDED){ ytPlayer.seekTo(bgmStart(bgmTrackId), true); ytPlayer.playVideo(); }
+      },
+    },
+  });
+}
+
+function updateBgmBtn(){
+  const btn = el('bgmToggle');
+  if(!btn) return;
+  if(!bgmStarted){ btn.textContent = '🔊 배경음'; btn.classList.add('muted'); return; }
+  btn.textContent = bgmMuted ? '🔇 배경음 꺼짐' : '🔊 배경음 켜짐';
+  btn.classList.toggle('muted', bgmMuted);
+}
+
+function startBgm(){
+  if(bgmStarted || !ytReady) return;
+  bgmStarted = true;
+  window.removeEventListener('pointerdown', markGesture);
+  window.removeEventListener('keydown', markGesture);
+  bgmMuted = localStorage.getItem(BGM_MUTE_KEY) === '1';
+  if(bgmMuted) ytPlayer.mute(); else ytPlayer.unMute();
+  ytPlayer.setVolume(BGM_VOLUME);
+  ytPlayer.playVideo();
+  updateBgmBtn();
+}
+
+function setBgmMuted(muted){
+  bgmMuted = muted;
+  localStorage.setItem(BGM_MUTE_KEY, muted ? '1' : '0');
+  if(ytReady){
+    if(muted) ytPlayer.mute();
+    else { ytPlayer.unMute(); ytPlayer.setVolume(BGM_VOLUME); }
+  }
+  updateBgmBtn();
+}
+
+function markGesture(){ userGestured = true; startBgm(); }
+
+// 곡 바꾸기: 이미 재생 중이면 바로 새 곡을 틀고, 아직 시작 전이면 준비만 해 둔다
+// (곡이 끝나면 onStateChange에서 처음부터 다시 틀어 반복)
+function setBgmTrack(id){
+  if(id === bgmTrackId) return;
+  bgmTrackId = id;
+  if(!ytReady) return;
+  const opts = { videoId: id, startSeconds: bgmStart(id) };
+  if(bgmStarted) ytPlayer.loadVideoById(opts);
+  else ytPlayer.cueVideoById(opts);
+}
+
+{
+  const btn = el('bgmToggle');
+  if(btn) btn.onclick = () => {
+    userGestured = true;
+    if(!bgmStarted) startBgm();
+    else setBgmMuted(!bgmMuted);
+  };
+}
+// 브라우저 자동재생 정책: 화면을 처음 클릭/키 입력하면 자동 시작
+window.addEventListener('pointerdown', markGesture);
+window.addEventListener('keydown', markGesture);
+loadYouTubeApi();
+updateBgmBtn();
+
+function buildBackground(){
+  const layer = el('skyLayer');
+  const frag = document.createDocumentFragment();
+  for(let i=0;i<45;i++){
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = (Math.random()*100)+'%';
+    s.style.top = (Math.random()*55)+'%';
+    s.style.animationDelay = (Math.random()*3.4)+'s';
+    frag.appendChild(s);
+  }
+  const cloudCount = 6;
+  for(let i=0;i<cloudCount;i++){
+    const c = document.createElement('div');
+    c.className = 'cloud';
+    const size = 60 + Math.random()*90;
+    c.style.width = size+'px';
+    c.style.height = (size*0.45)+'px';
+    c.style.top = (6 + Math.random()*32)+'%';
+    c.style.animationDuration = (40 + Math.random()*35)+'s';
+    c.style.animationDelay = (-Math.random()*40)+'s';
+    frag.appendChild(c);
+  }
+  layer.appendChild(frag);
+}
+
+function ensureClimberEl(track, id){
+  if(climberEls[id]) return climberEls[id];
+  const div = document.createElement('div');
+  div.className = 'climber';
+  div.innerHTML = `
+    <div class="ptitle"></div>
+    <div class="floorno"></div>
+    <div class="crown-badge">👑</div>
+    <div class="avatar-wrap">
+      <div class="avatar"></div>
+      <div class="fire-badge">🔥</div>
+    </div>
+    <div class="col" style="height:6px"></div>
+    <div class="base"></div>
+  `;
+  track.appendChild(div);
+  climberEls[id] = div;
+  return div;
+}
+
+// 라이벌전이면 탑의 줄 순서를 대진표 순서(A B · C D · …)로 바꾼다. 짝이 없는 학생은 맨 뒤.
+// 반환: 순서가 바뀐 목록과 각 학생의 자리 표시('start' 짝의 첫 사람 / 'mate' 짝의 둘째 이후)
+function rivalTowerOrder(players, matches){
+  const byId = {}; players.forEach(p=> byId[p.id] = p);
+  const groups = [], groupOf = {};
+  matches.forEach(m=>{
+    if(!m.extra){ const g = [m.a.id, m.b.id]; groups.push(g); groupOf[m.a.id] = groupOf[m.b.id] = g; }
+  });
+  // 홀수 인원의 남는 한 명은 자기 라이벌이 있는 짝 옆에 붙인다(3명 한 조)
+  matches.forEach(m=>{
+    if(!m.extra) return;
+    const g = groupOf[m.b.id];
+    if(g) g.push(m.a.id); else groups.push([m.a.id, m.b.id]);
+  });
+  const order = [], mark = {}, used = new Set();
+  groups.forEach(g=> g.forEach((id, i)=>{
+    if(used.has(id) || !byId[id]) return;
+    used.add(id); order.push(byId[id]); mark[id] = i === 0 ? 'start' : 'mate';
+  }));
+  players.forEach(p=>{ if(!used.has(p.id)){ order.push(p); mark[p.id] = 'start'; } });
+  return { order, mark };
+}
+
+function renderTower(players, leaderId){
+  const track = el('towerTrack');
+  const matches = rivalMatches();
+  let rvMark = null;
+  if(matches.length){ const t = rivalTowerOrder(players, matches); players = t.order; rvMark = t.mark; }
+  const maxFloor = Math.max(10, ...players.map(p=>p.floor||0));
+  // 휴대폰 세로 화면은 가로 막대(이름 왼쪽, 막대가 오른쪽으로) — CSS의 세로 휴대폰 @media와 같은 기준
+  const sideways = window.matchMedia('(max-width:760px) and (orientation:portrait)').matches;
+  const trackHeight = track.clientHeight || 500;
+  // 기둥 위아래의 왕관·칭호·층수·캐릭터·이름 자리를 빼야 1등 이름이 땅에 가려지지 않는다
+  // 가로 막대면 이름·캐릭터·왕관·층수 자리를 뺀 폭을 쓴다
+  const usable = sideways ? Math.max(40, (track.clientWidth || 360) - 170) : Math.max(40, trackHeight - 100);
+  const seen = new Set();
+
+  players.forEach((p, idx)=>{
+    seen.add(p.id);
+    const node = ensureClimberEl(track, p.id);
+    // 순서가 바뀐 경우에만 옮긴다 — 매 렌더(0.5초)마다 appendChild로 다시 붙이면 왕관·불꽃·사다리·+층수 팝업
+    // 애니메이션이 계속 처음부터 재시작돼 끊겨 보인다
+    if(track.children[idx] !== node) track.insertBefore(node, track.children[idx] || null);
+    const floor = p.floor||0;
+    const h = Math.round((floor / maxFloor) * usable);
+    const avatar = p.avatar || '🐱'; // 입장 시 배정된 개인 캐릭터 (예전 데이터엔 없을 수 있어 기본값)
+
+    const tInfo = (roundState.team_mode && p.team) ? teamInfo(p.team) : null;
+    node.querySelector('.floorno').textContent = floor;
+    // 🐾 펫을 데려온 학생은 이모지 대신 펫 도트 그림 (shared/pets.js) — 매 렌더마다 새로 만들지 않고 그림만 바꾼다
+    const avEl = node.querySelector('.avatar');
+    const pInfo = p.pet && p.pet.id ? p.pet : null;
+    if(pInfo){
+      if(!avEl._pcv){ avEl.textContent = ''; avEl._pcv = petCanvas(pInfo); avEl.appendChild(avEl._pcv); avEl.classList.add('pet'); }
+      else updatePetCanvas(avEl._pcv, pInfo);
+    } else {
+      if(avEl._pcv){ avEl._pcv.remove(); avEl._pcv = null; avEl.classList.remove('pet'); }
+      if(avEl.textContent !== avatar) avEl.textContent = avatar;
+    }
+    const colEl = node.querySelector('.col');
+    if(sideways){ colEl.style.width = Math.max(6,h)+'px'; colEl.style.height = ''; }
+    else { colEl.style.height = Math.max(6,h)+'px'; colEl.style.width = ''; }
+    if(tInfo) colEl.style.setProperty('--team-color', tInfo.color);
+    else colEl.style.removeProperty('--team-color');
+    node.querySelector('.base').textContent = p.name || '';
+    const pt = node.querySelector('.ptitle');
+    const tt = p.title && p.title.n ? p.title : null;
+    pt.textContent = tt ? `${tt.e || ''} ${tt.n}` : '';
+    pt.style.color = tt ? (RARITY[tt.r] || RARITY.common).dark : '';
+    node.classList.toggle('leader', leaderId != null && p.id === leaderId);
+    node.classList.toggle('onfire', (p.streak||0) >= 3);
+    node.classList.toggle('rv-pair-start', !!rvMark && idx > 0 && rvMark[p.id] === 'start');
+    node.classList.toggle('rv-mate', !!rvMark && rvMark[p.id] === 'mate');
+
+    const prev = lastFloor[p.id];
+    if(prev !== undefined && floor > prev){
+      node.classList.remove('leveling'); void node.offsetWidth; node.classList.add('leveling');
+      const gain = floor - prev;
+      const popup = document.createElement('div');
+      popup.className = 'popup';
+      popup.textContent = '+' + gain;
+      node.appendChild(popup);
+      setTimeout(()=> popup.remove(), 900);
+    }
+    lastFloor[p.id] = floor;
+
+    const wrong = p.wrong||0;
+    const prevWrong = lastWrong[p.id];
+    if(prevWrong !== undefined && wrong > prevWrong){
+      node.classList.remove('sad'); void node.offsetWidth; node.classList.add('sad');
+    }
+    lastWrong[p.id] = wrong;
+  });
+
+  Object.keys(climberEls).forEach(id=>{
+    if(!seen.has(id)){
+      climberEls[id].remove();
+      delete climberEls[id];
+      delete lastFloor[id];
+      delete lastWrong[id];
+    }
+  });
+}
+
+// ── 팀전 아레나: 2팀=줄다리기 / 3팀 이상=영역 넓히기 ──────────
+let arenaMode = '';   // 'tug' | 'territory'
+let arenaKeys = '';    // 스켈레톤을 다시 만들지 판단 (팀 구성이 바뀌면 재생성)
+
+function teamRows(players){
+  const keys = TEAM_OPTIONS.slice(0, roundState.team_count || 4).map(t=>t.key);
+  const st = {}; teamStandings(players).forEach(s=> st[s.team] = s);
+  const rows = keys.map(k=>{
+    const s = st[k] || { floor:0, members:0 };
+    return { key:k, info:teamInfo(k), floor:s.floor||0, members:s.members||0 };
+  });
+  const membersBy = {};
+  players.forEach(p=>{ if(p.team){ (membersBy[p.team] = membersBy[p.team] || []).push(p); } });
+  Object.values(membersBy).forEach(a=> a.sort((x,y)=> (y.floor||0) - (x.floor||0)));
+  return { keys, rows, membersBy };
+}
+
+function renderTeamArena(players){
+  const arena = el('teamArena');
+  const { keys, rows, membersBy } = teamRows(players);
+  const wantMode = (roundState.team_count || 4) <= 2 ? 'tug' : 'territory';
+  if(arenaMode !== wantMode || arenaKeys !== keys.join(',')){
+    arenaMode = wantMode; arenaKeys = keys.join(',');
+    arena.innerHTML = wantMode === 'tug' ? tugSkeleton() : territorySkeleton(keys);
+  }
+  if(wantMode === 'tug') updateTug(rows, membersBy);
+  else updateTerritory(rows, membersBy);
+}
+
+function tugSkeleton(){
+  return `
+    <div class="tug">
+      <div class="tug-ends">
+        <div class="tug-end left"><div class="tug-team" id="tugTeamL"></div></div>
+        <div class="tug-end right"><div class="tug-team" id="tugTeamR"></div></div>
+      </div>
+      <div class="tug-bar" id="tugBar">
+        <div class="tug-fill left" id="tugFillL"></div>
+        <div class="tug-fill right" id="tugFillR"></div>
+        <div class="tug-rope"></div>
+        <div class="tug-knot" id="tugKnot">🚩</div>
+      </div>
+    </div>`;
+}
+
+function updateTug(rows, membersBy){
+  const L = rows[0] || { key:'', info:null, floor:0 };
+  const R = rows[1] || { key:'', info:null, floor:0 };
+  const bar = el('tugBar');
+  bar.style.setProperty('--cl', L.info ? L.info.color : '#888');
+  bar.style.setProperty('--cr', R.info ? R.info.color : '#888');
+  const total = L.floor + R.floor;
+  const share = total > 0 ? L.floor / total : 0.5;       // 왼쪽 팀 점유율
+  const knotPct = Math.max(14, Math.min(86, (1 - share) * 100)); // 앞선 팀 쪽으로 매듭 이동
+  el('tugFillL').style.width = knotPct + '%';
+  el('tugFillR').style.width = (100 - knotPct) + '%';
+  el('tugKnot').style.left = knotPct + '%';
+  bar.classList.toggle('lead-left', total > 0 && share > 0.5);
+  bar.classList.toggle('lead-right', total > 0 && share < 0.5);
+  el('tugTeamL').innerHTML = `${L.info ? L.info.label : '-'} · <span class="tug-floor">${L.floor}${unitLabel()}</span>`;
+  el('tugTeamR').innerHTML = `${R.info ? R.info.label : '-'} · <span class="tug-floor">${R.floor}${unitLabel()}</span>`;
+}
+
+function territorySkeleton(keys){
+  return `<div class="terr" id="terr">` + keys.map(k=>
+    `<div class="terr-seg" data-key="${k}">
+       <div class="terr-name"></div>
+       <div class="terr-score"></div>
+     </div>`).join('') + `</div>`;
+}
+
+function updateTerritory(rows, membersBy){
+  const byKey = {}; rows.forEach(r=> byKey[r.key] = r);
+  const totalFloor = rows.reduce((s,r)=> s + r.floor, 0);
+  const base = Math.max(2, totalFloor * 0.14);            // 0점 팀도 최소 영역 유지
+  const maxFloor = Math.max(0, ...rows.map(r=>r.floor));
+  const terr = el('terr');
+  if(!terr) return;
+  Array.from(terr.children).forEach(seg=>{
+    const r = byKey[seg.dataset.key];
+    if(!r) return;
+    seg.style.flexGrow = (r.floor + base).toFixed(2);
+    seg.style.background = `linear-gradient(180deg, ${r.info.color}, ${r.info.color} 55%, rgba(0,0,0,.34))`;
+    seg.classList.toggle('leader', totalFloor > 0 && r.floor === maxFloor);
+    seg.querySelector('.terr-name').textContent = r.info.label;
+    seg.querySelector('.terr-score').textContent = r.floor + unitLabel();
+  });
+}
+
+const CONFETTI_COLORS = ['#f2d27a','#e85d75','#5aa9e6','#7bd389','#c792ea','#ffffff'];
+let confettiTimer = null;
+
+function spawnConfettiBatch(n){
+  const layer = el('confettiLayer');
+  for(let i=0;i<n;i++){
+    const p = document.createElement('div');
+    p.className = 'confetti-piece';
+    p.style.left = (Math.random()*100)+'%';
+    p.style.background = CONFETTI_COLORS[Math.floor(Math.random()*CONFETTI_COLORS.length)];
+    p.style.borderRadius = Math.random()<0.5 ? '50%' : '2px';
+    const duration = 2.6 + Math.random()*2.2;
+    p.style.animationDuration = duration+'s';
+    p.style.animationDelay = (Math.random()*0.6)+'s';
+    layer.appendChild(p);
+    setTimeout(()=> p.remove(), (duration+1)*1000);
+  }
+}
+
+function buildPodium(ranked){
+  const podium = el('podium');
+  if(!ranked.length){
+    podium.innerHTML = '<div style="opacity:.75; font-size:1.1rem;">참가한 학생이 없어 시상대가 비어있습니다</div>';
+    return;
+  }
+  const top3 = ranked.slice(0,3);
+  const classes = ['p1','p2','p3'];
+  const crowns = ['👑','🥈','🥉'];
+  podium.innerHTML = top3.map((p,i)=>`
+    <div class="place ${classes[i]}">
+      <div class="crown">${crowns[i]}</div>
+      <div class="pname">${escapeHtml(p.name)}</div>
+      <div class="pfloor">${p.floor||0}${unitLabel()}</div>
+      <div class="stand">${i+1}</div>
+    </div>
+  `).join('');
+}
+
+// 게임 종료 시 통계 기반 칭호(🎯정확도왕·⚡번개 정답왕·💪열공왕·🔥역전왕) 산정 — 최소 시도/연속 조건 미달이면 해당 칭호는 생략
+function computeTitles(players){
+  const badges = [];
+  const accCands = players.filter(p=> ((p.correct||0)+(p.wrong||0)) >= 5);
+  if(accCands.length){
+    const best = accCands.reduce((a,b)=>{
+      const ra = (a.correct||0)/((a.correct||0)+(a.wrong||0));
+      const rb = (b.correct||0)/((b.correct||0)+(b.wrong||0));
+      return rb > ra ? b : a;
+    });
+    const rate = Math.round((best.correct||0)/((best.correct||0)+(best.wrong||0))*100);
+    if(rate > 0) badges.push({ key:'acc', pid:best.id, emoji:'🎯', label:'정확도왕', name:best.name, detail:`정답률 ${rate}%` });
+  }
+  const streakCands = players.filter(p=> (p.bestStreak||0) >= 3);
+  if(streakCands.length){
+    const best = streakCands.reduce((a,b)=> (b.bestStreak||0) > (a.bestStreak||0) ? b : a);
+    badges.push({ key:'streak', pid:best.id, emoji:'⚡', label:'번개 정답왕', name:best.name, detail:`${best.bestStreak}연속 정답` });
+  }
+  const triedCands = players.filter(p=> ((p.correct||0)+(p.wrong||0)) >= 5);
+  if(triedCands.length){
+    const best = triedCands.reduce((a,b)=> ((b.correct||0)+(b.wrong||0)) > ((a.correct||0)+(a.wrong||0)) ? b : a);
+    badges.push({ key:'study', pid:best.id, emoji:'💪', label:'열공왕', name:best.name, detail:`${(best.correct||0)+(best.wrong||0)}문제 도전` });
+  }
+  if(!roundState.team_mode){
+    const entries = Object.entries(overtakeCounts).filter(([,c])=> c >= 1);
+    if(entries.length){
+      entries.sort((a,b)=> b[1]-a[1]);
+      const [pid, count] = entries[0];
+      const p = players.find(pp=> pp.id === pid);
+      if(p) badges.push({ key:'overtake', pid:p.id, emoji:'🔥', label:'역전왕', name:p.name, detail:`추월 ${count}회` });
+    }
+  }
+  return badges;
+}
+
+function renderTitleBadges(players){
+  const box = el('titleBadges');
+  if(!box) return;
+  box.innerHTML = computeTitles(players).map(b => `
+    <div class="title-badge">
+      <span class="tb-emoji">${b.emoji}</span>
+      <span class="tb-label">${b.label}</span>
+      <span class="tb-name">${escapeHtml(b.name||'')}</span>
+      <span class="tb-detail">${escapeHtml(b.detail||'')}</span>
+    </div>`).join('');
+}
+
+// 🏅 칭호 명예 기록: 종료 화면에 뜬 배지·1등·라이벌 승리를 학생별 titles/<room>/<반>/<이름>/log에 남긴다.
+// 키에 라운드 token을 넣어, 전광판을 여러 개 띄우거나 새로고침해도 한 라운드는 한 번만 센다.
+function recordHonors(players, ranked){
+  if(!roundState.token) return;
+  const ups = {};
+  const add = (p, kind) => {
+    if(!p || !p.cls || !p.name) return;
+    ups[`titles/${ROOM}/${p.cls}/${p.name}/log/${roundState.token}_${kind}`] = true;
+  };
+  computeTitles(players).forEach(b => add(players.find(p => p.id === b.pid), b.key));
+  if(!roundState.team_mode && ranked[0] && (ranked[0].floor||0) > 0) add(ranked[0], 'first');
+  rivalMatches().forEach(m => {
+    const fa = m.a.floor||0, fb = m.b.floor||0;
+    if(fa > fb) add(m.a, 'rivalwin'); else if(fb > fa) add(m.b, 'rivalwin');
+  });
+  if(Object.keys(ups).length) update(ref(db), ups).catch(()=>{});
+}
+
+function showEndCelebration(players, ranked){
+  if(!players.length) return;
+  recordHonors(players, ranked);
+  buildPodium(ranked);
+  renderTitleBadges(players);
+  // ⚔️ 라이벌전 결과: 대결마다 승자(무승부)를 한 줄씩
+  el('rivalResults').innerHTML = rivalMatches().map(m=>{
+    const fa = m.a.floor||0, fb = m.b.floor||0;
+    const na = escapeHtml(m.a.name||'?'), nb = escapeHtml(m.b.name||'?');
+    return `<span class="rr">⚔️ ${fa>fb?`<b>${na}</b>`:na} ${fa}:${fb} ${fb>fa?`<b>${nb}</b>`:nb}${fa===fb?' 무승부':''}</span>`;
+  }).join('');
+  const teamWinnerEl = el('teamWinner');
+  if(roundState.team_mode){
+    const standings = teamStandings(players);
+    if(standings.length){
+      const info = teamInfo(standings[0].team);
+      teamWinnerEl.textContent = `🏆 우승팀: ${info ? info.label : standings[0].team} (${standings[0].floor}${unitLabel()})`;
+      teamWinnerEl.classList.remove('hidden');
+    } else {
+      teamWinnerEl.classList.add('hidden');
+    }
+  } else {
+    teamWinnerEl.classList.add('hidden');
+  }
+  el('endOverlay').classList.add('show');
+  spawnConfettiBatch(70);
+  if(confettiTimer) clearInterval(confettiTimer);
+  confettiTimer = setInterval(()=> spawnConfettiBatch(12), 900);
+  playFanfare();
+}
+
+function hideEndCelebration(){
+  el('endOverlay').classList.remove('show');
+  el('confettiLayer').innerHTML = '';
+  if(confettiTimer){ clearInterval(confettiTimer); confettiTimer = null; }
+}
+
+// ── 아이템전 연출 ──────────────────────────────────
+function itemToast(text){
+  const box = el('itemToasts');
+  if(!box) return;
+  const d = document.createElement('div');
+  d.className = 'item-toast';
+  d.textContent = text;
+  box.appendChild(d);
+  setTimeout(()=> d.remove(), 3000);
+}
+
+function flashClimberFx(pid, type){
+  const node = climberEls[pid];
+  if(!node) return;
+  const emoji = (ITEMS[type] && ITEMS[type].emoji) || '⬇️';
+  let badge = node.querySelector('.fx-badge');
+  if(!badge){ badge = document.createElement('div'); badge.className = 'fx-badge'; node.appendChild(badge); }
+  badge.textContent = emoji;
+  if(type==='fog') node.classList.add('fx-fog');
+  if(type==='earthquake') node.classList.add('fx-earthquake');
+  const nanta = roundState.items_mode === 'nanta';
+  const spicy = roundState.items_mode === 'spicy' || nanta;
+  const dur = type==='fog' ? (nanta ? ITEM_FX_MS.fogNanta : spicy ? ITEM_FX_MS.fogSpicy : ITEM_FX_MS.fog)
+            : type==='ice' ? (nanta ? ITEM_FX_MS.iceNanta : spicy ? ITEM_FX_MS.iceSpicy : ITEM_FX_MS.ice)
+            : type==='waterballoon' ? (nanta ? ITEM_FX_MS.waterballoonNanta : spicy ? ITEM_FX_MS.waterballoonSpicy : ITEM_FX_MS.waterballoon)
+            : type==='earthquake' ? (nanta ? ITEM_FX_MS.earthquakeNanta : spicy ? ITEM_FX_MS.earthquakeSpicy : ITEM_FX_MS.earthquake)
+            : type==='bee' ? (nanta ? ITEM_FX_MS.beeNanta : spicy ? ITEM_FX_MS.beeSpicy : ITEM_FX_MS.bee) : 2600;
+  setTimeout(()=>{ if(badge) badge.remove(); node.classList.remove('fx-fog', 'fx-earthquake'); }, dur);
+}
+
+// 팀전: 팀 아레나에서 피격 팀 구역을 잠깐 흔든다 (땅따먹기 terr-seg / 줄다리기 tug-end)
+function flashTeamFx(teamKey, type){
+  const emoji = (ITEMS[type] && ITEMS[type].emoji) || '⬇️';
+  const keys = TEAM_OPTIONS.slice(0, roundState.team_count || 4).map(t=>t.key);
+  const ti = keys.indexOf(teamKey);
+  const nodes = [];
+  const seg = document.querySelector(`.terr-seg[data-key="${teamKey}"]`);
+  if(seg) nodes.push(seg);
+  if((roundState.team_count || 4) <= 2 && (ti === 0 || ti === 1)){
+    const end = document.querySelector(ti === 0 ? '.tug-end.left' : '.tug-end.right');
+    if(end) nodes.push(end);
+  }
+  nodes.forEach(n=>{
+    n.classList.add('team-fx');
+    let b = n.querySelector('.team-fx-badge');
+    if(!b){ b = document.createElement('div'); b.className = 'team-fx-badge'; n.appendChild(b); }
+    b.textContent = emoji;
+    setTimeout(()=>{ n.classList.remove('team-fx'); if(b) b.remove(); }, 2600);
+  });
+}
+
+function showItemEvent(e){
+  if(e.type === 'randombox_offer'){
+    itemToast('🎁 선생님이 랜덤박스를 뿌렸다!');
+    spawnConfettiBatch(14);
+    return;
+  }
+  // 🐾 펫 '수호'가 방해를 막음 — 남은 횟수와 함께
+  if(e.type === 'pet_guard'){
+    const victimName = e.victimName || '누군가';
+    const it = ITEMS[e.attack];
+    const atk = it ? `${it.emoji} ${it.name}` : '방해';
+    const from = e.byName ? `${e.byName} 님의 ` : '';
+    const pet = e.petName ? `펫 ${e.petName}` : '펫';
+    const left = e.left | 0;
+    const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); };
+    itemToast(`🐾🛡️ ${victimName} 님의 ${josa(pet, '이', '가')} ${from}${josa(atk, '을', '를')} 막았다! (${left > 0 ? `남은 수호 ${left}번` : '수호 모두 사용'})`);
+    if(e.victim) flashClimberFx(e.victim, 'shield');
+    return;
+  }
+  if(e.type === 'steal_result'){
+    if(e.outcome === 'pet') return;   // 펫이 막은 강탈은 위 pet_guard 알림으로 보여 준다
+    const attacker = playersObj[e.target];
+    const attackerName = attacker?.name || '누군가';   // itemToast는 textContent로 넣으므로 escape하지 않음(하면 &amp; 등이 그대로 보임)
+    const victimName = e.victimName || '상대';
+    if(e.outcome === 'vest'){
+      itemToast(`🛟 ${victimName} 님이 구명조끼로 ${attackerName} 님의 강탈을 완전히 막아냈다!`);
+    } else if(e.outcome === 'cure'){
+      itemToast(`🍵 ${victimName} 님이 해독으로 ${attackerName} 님의 강탈을 완전히 막아냈다!`);
+    } else if(e.outcome === 'shield'){
+      itemToast(`🔰 ${victimName} 님이 쉴드로 ${attackerName} 님의 강탈을 막아냈다!`);
+    } else if(e.outcome === 'mirror'){
+      itemToast(`🪞 ${victimName} 님의 반사경에 ${attackerName} 님의 강탈이 되돌아갔다!`);
+    } else if(e.outcome === 'siren'){
+      itemToast(`🚨 ${victimName} 님의 사이렌에 ${attackerName} 님의 강탈이 되돌아갔다!`);
+    } else if(e.outcome === 'immune'){
+      itemToast(`🛡️ ${victimName} 님이 무적 상태라 ${attackerName} 님의 강탈이 막혔다!`);
+    } else if(e.outcome === 'angel'){
+      itemToast(`👼 ${victimName} 님이 천사로 ${attackerName} 님의 강탈을 완전히 막아냈다!`);
+    } else if(e.outcome === 'defended'){
+      itemToast(`🛡️ ${victimName} 님이 ${attackerName} 님의 강탈을 막아냈다! (-${e.amt}${unitLabel()}만)`);
+    } else {
+      itemToast(`🥷💰 ${attackerName} 님 강탈 성공! ${victimName} 님에게서 +${e.amt}${unitLabel()}`);
+      spawnConfettiBatch(10);
+    }
+    if(e.target) flashClimberFx(e.target, 'steal');
+    return;
+  }
+  const it = ITEMS[e.type];
+  if(!it) return;
+  const who = e.byName || '누군가';
+  if(it.kind === 'global'){
+    if(e.type === 'anthem'){
+      const at = e.byTeam ? teamInfo(e.byTeam) : null;
+      itemToast(at ? `📣 ${who} → ${at.label} 다음 정답 2배!` : `📣 ${who} → 응원가!`);
+      spawnConfettiBatch(10);
+      return;
+    }
+    const ft = (roundState.team_mode && e.byTeam) ? teamInfo(e.byTeam) : null;
+    festivalScopeLabel = ft ? ft.label : '모두';
+    itemToast(ft ? `🌈 ${who} → 20초간 ${ft.label} 2배!` : `🌈 ${who} → 20초간 모두 2배!`);
+    festivalUntil = e.at + ITEM_FX_MS.festival; festivalBy = e.byName || ''; spawnConfettiBatch(16);
+    return;
+  }
+  if(it.kind === 'attack'){
+    if(e.reflected){
+      itemToast(`🪞 반사된 ${it.name}!`);
+      if(e.target) flashClimberFx(e.target, e.type);
+      return;
+    }
+    if(e.targetTeam){
+      const tgt = teamInfo(e.targetTeam);
+      itemToast(`${it.emoji} ${who} → ${tgt ? tgt.label : '상대 팀'}에 ${it.name}!`);
+      flashTeamFx(e.targetTeam, e.type);
+    } else {
+      itemToast(e.rival ? `⚔️ ${who} → 라이벌에게 ${it.emoji} ${it.name}!` : `${it.emoji} ${who} → 선두권에게 ${it.name}!`);
+      flashClimberFx(e.target, e.type);
+    }
+    return;
+  }
+  itemToast(`${it.emoji} ${who} → ${it.name}`);
+}
+
+// ⚔️ 라이벌 짝 목록: round.rivals({ pid: 라이벌 pid })를 대결 단위로 묶는다.
+// 서로 짝인 둘은 한 대결, 홀수 인원의 남는 한 명(한쪽 방향 짝)은 따로 한 대결(extra)로 표시. 나간 학생이 낀 대결은 뺀다.
+function rivalMatches(){
+  if(roundState.team_mode) return [];
+  const rv = roundState.rivals || {};
+  const seen = new Set(), out = [];
+  Object.entries(rv).forEach(([a,b])=>{
+    if(seen.has(a)) return;
+    const mutual = rv[b] === a;
+    if(mutual){ seen.add(a); seen.add(b); }
+    const pa = playersObj[a], pb = playersObj[b];
+    if(!pa || !pb) return;
+    out.push({ a:{id:a,...pa}, b:{id:b,...pb}, extra:!mutual });
+  });
+  return out;
+}
+function rivalSideHtml(p, win, right){
+  return `<div class="rv-side ${right?'right':''} ${win?'win':''}"><span class="nm">${win?'👑 ':''}${escapeHtml(p.name||'?')}</span><span class="fl">${(p.floor||0)+unitLabel()}</span></div>`;
+}
+function renderRivalBoard(matches){
+  return matches.map(m=>{
+    const fa = m.a.floor||0, fb = m.b.floor||0;
+    return `<div class="rv-row">${rivalSideHtml(m.a, fa>fb, false)}<div class="rv-vs">VS</div>${rivalSideHtml(m.b, fb>fa, true)}</div>`
+      + (m.extra ? `<div class="rv-note">↑ 홀수 인원이라 ${escapeHtml(m.a.name||'?')} 님은 ${escapeHtml(m.b.name||'?')} 님과 추가 대결</div>` : '');
+  }).join('');
+}
+
+function render(){
+  const remaining = roundState.end_time!=null ? Math.max(0, Math.round((roundState.end_time - serverNow())/1000)) : null;
+  let effective = roundState.status;
+  if(roundState.status==='running' && remaining!==null && remaining<=0) effective='ended';
+
+  const pill = el('statusPill');
+  pill.className = 'pill ' + effective;
+  pill.textContent = effective==='idle' ? '대기중' : effective==='running' ? '진행중' : '종료';
+  el('timerVal').textContent = fmtTime(remaining);
+
+  const players = Object.entries(playersObj).map(([id,p])=>({id,...p}));
+  players.sort((a,b)=> (b.floor||0)-(a.floor||0) || (b.correct||0)-(a.correct||0));
+  const ranked = rankedPlayers(players);
+
+  el('emptyMsg').style.display = players.length ? 'none' : 'flex';
+
+  const matches = rivalMatches();
+  el('lbTitle').textContent = matches.length ? `⚔️ 라이벌 대진표 (${matches.length}경기)` : '🏆 순위';
+  el('lbList').innerHTML = matches.length ? renderRivalBoard(matches) : ranked.length ? ranked.slice(0,10).map((p,i)=>{
+    return `
+    <div class="lb-row ${i===0?'rank1':''}">
+      <div class="lb-medal">${MEDALS[i] || (i+1)}</div>
+      <div class="lb-name">${escapeHtml(p.name||'')}${p.title && p.title.n ? `<span class="lb-title" style="color:${(RARITY[p.title.r] || RARITY.common).dark}">${escapeHtml((p.title.e || '') + ' ' + p.title.n)}</span>` : ''}</div>
+      <div class="lb-floor">${(p.floor||0)+unitLabel()}</div>
+    </div>`;
+  }).join('') : '<div style="opacity:.6; font-size:.85rem; padding:6px 4px;">아직 참가한 학생이 없습니다</div>';
+
+  const teamOn = !!roundState.team_mode;
+  el('towerArea').classList.toggle('hidden', teamOn);
+  el('teamArena').classList.toggle('hidden', !teamOn);
+  el('teamScoreBar').classList.remove('show');
+  if(teamOn){
+    renderTeamArena(players);
+  } else {
+    renderTower(players, ranked[0]?.id);
+  }
+
+  detectOvertakes(players, ranked, effective);
+
+  const bonus = activeBonus(roundState, serverNow());
+  const banner = el('bonusBanner');
+  if(bonus){
+    banner.classList.add('show');
+    el('bonusRemain').textContent = bonus.remaining;
+    if(!prevBonusActive){ spawnConfettiBatch(24); playBonusChime(); }
+  } else {
+    banner.classList.remove('show');
+  }
+  prevBonusActive = !!bonus;
+
+  const fb = el('festivalBanner');
+  if(serverNow() < festivalUntil){
+    fb.classList.add('show');
+    el('festivalWho').textContent = festivalBy ? festivalBy + ' 님의 ' : '';
+    el('festivalScope').textContent = festivalScopeLabel;
+    el('festivalRemain').textContent = Math.ceil((festivalUntil - serverNow())/1000);
+  } else {
+    fb.classList.remove('show');
+    festivalBy = '';
+    festivalScopeLabel = '모두';
+  }
+
+  const imb = el('itemsModeBadge');
+  const im = roundState.items_mode;
+  imb.classList.toggle('hidden', !im || im === 'off');
+  imb.textContent = im === 'spicy' ? '⚔️ 아이템전 · 매운맛' : (im && im !== 'off') ? '🥊 아이템전 · 난타전 (난투)' : '';
+
+  if(effective === 'ended' && prevEffective !== 'ended' && !roundState.raid_mode){
+    showEndCelebration(players, ranked);
+  } else if(effective !== 'ended' && prevEffective === 'ended'){
+    hideEndCelebration();
+  }
+  prevEffective = effective;
+}
+
+// 보스 레이드를 켜면 레이드 화면(raid.html)을 띄우고, 끄면 원래 전광판으로 돌아온다
+function syncRaidFrame(){
+  const f = el('raidFrame');
+  if(roundState.raid_mode){
+    if(!f.getAttribute('src')){
+      f.setAttribute('src', `../raid.html?room=${ROOM}`);
+      raidBgmId = pickRaidBgm();
+      // 레이드 화면이 전광판을 덮으므로, 레이드 화면을 클릭해도 배경음이 시작되게 한다
+      f.onload = () => { try{ const w = f.contentWindow; w.addEventListener('pointerdown', markGesture); w.addEventListener('keydown', markGesture); }catch(e){} };
+    }
+    f.classList.remove('hidden');
+    setBgmTrack(raidBgmId);
+  } else if(f.getAttribute('src')){
+    f.classList.add('hidden');
+    f.removeAttribute('src');
+  }
+  if(!roundState.raid_mode) setBgmTrack(BGM_VIDEO_ID);
+}
+onValue(roomRef(ROOM,'round'), (snap)=>{
+  const r = snap.val();
+  roundState = r ? {
+    status: r.status||'idle', end_time: r.end_time ?? null, duration_sec: r.duration_sec||420,
+    bonus: r.bonus||[], team_mode: !!r.team_mode, team_count: r.team_count||4,
+    items_mode: r.items_mode||'off', rivals: r.rivals||{}, token: r.token||0, raid_mode: !!r.raid_mode
+  } : { status:'idle', end_time:null, duration_sec:420, bonus:[], team_mode:false, team_count:4, items_mode:'off' };
+  syncRaidFrame();
+});
+onValue(roomRef(ROOM,'item_events'), (snap)=>{
+  const obj = snap.val() || {};
+  const now = serverNow();
+  Object.entries(obj).forEach(([k,e])=>{
+    if(seenItemEvents.has(k)) return;
+    seenItemEvents.add(k);
+    if(!e || !e.at || now - e.at > 12000) return;
+    showItemEvent(e);
+  });
+});
+onValue(roomRef(ROOM,'players'), (snap)=>{
+  playersObj = snap.val() || {};
+});
+
+buildBackground();
+setInterval(render, 500);
+// 새 버전이 올라오면 게임이 진행 중이 아닐 때 자동 새로고침 (진행 중이면 끝날 때까지 미룸)
+let updatePending = false;
+watchForUpdate(()=>{ updatePending = true; });
+setInterval(()=>{
+  if(!updatePending) return;
+  const running = roundState.status === 'running' && !(roundState.end_time != null && serverNow() >= roundState.end_time);
+  if(!running) location.reload();
+}, 1000);
+setInterval(()=> sweepOfflinePlayers(ROOM, playersObj), 2000);   // 연결이 10초 넘게 끊긴 학생 자동 내보내기
+setInterval(()=> autoResetIfStale(ROOM, { onlyStale:true }), 5000);   // 종료 5분 뒤 자동 초기화(시상대를 볼 시간은 남김)
+</script>
+</body>
+</html>

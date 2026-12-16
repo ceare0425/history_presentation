@@ -1,0 +1,3176 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<link rel="preconnect" href="https://history-review-game-default-rtdb.asia-southeast1.firebasedatabase.app">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>상식 탑 오르기</title>
+<style>
+  :root{
+    --sky1:#1e3c72; --sky2:#2a5298;
+    --gold:#e8c76f; --gold-dark:#c5a028;
+    --card:#ffffff; --ink:#22314f; --sub:#5b6a8a;
+    --good:#2e9e5b; --bad:#d9534f;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; font-family:'Malgun Gothic','Pretendard',-apple-system,sans-serif;
+    background:linear-gradient(180deg,#0f2447,var(--sky1) 35%,var(--sky2) 65%,#3a6b8a);
+    color:var(--ink); min-height:100vh; display:flex; align-items:center; justify-content:center;
+    padding:16px; position:relative; overflow:hidden;
+  }
+  .sky-layer{ position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:0; }
+  .star{ position:absolute; width:2px; height:2px; background:#fff; border-radius:50%; animation:twinkle 3.4s ease-in-out infinite; }
+  @keyframes twinkle{ 0%,100%{opacity:.15;} 50%{opacity:.85;} }
+  .cloud{
+    position:absolute; border-radius:50%; background:rgba(255,255,255,.35); filter:blur(8px);
+    animation-name:drift; animation-timing-function:linear; animation-iteration-count:infinite;
+  }
+  @keyframes drift{ from{ transform:translateX(-16vw); } to{ transform:translateX(116vw); } }
+  .card{ position:relative; z-index:1; }
+  .card{
+    width:min(1100px, 94vw);
+    aspect-ratio:16/9;
+    max-height:92vh;
+    background:var(--card); border-radius:22px;
+    box-shadow:0 20px 50px rgba(0,0,0,0.35); padding:2.6vh 4vw; position:relative; overflow:hidden;
+    display:flex; flex-direction:column;
+  }
+  .card::before{
+    content:''; position:absolute; top:0; left:0; right:0; height:6px;
+    background:linear-gradient(90deg,var(--gold-dark),var(--gold));
+  }
+  h1{ font-size:clamp(1.2rem,2.4vw,1.7rem); margin:0 0 1.2vh; text-align:center; color:var(--sky1); flex:0 0 auto; }
+  .sub{ text-align:center; color:var(--sub); font-size:1rem; margin-bottom:1.4rem; }
+
+  .view{ flex:1; min-height:0; display:flex; flex-direction:column; }
+  .view.center{ justify-content:center; align-items:center; }
+  /* 데스크톱에서는 투명한 flex 래퍼(레이아웃 변화 없음), 모바일에서 상단 고정에 사용 */
+  .play-top{ display:flex; flex-direction:column; flex:0 0 auto; }
+  .play-scroll{ display:flex; flex-direction:column; flex:1 1 auto; min-height:0; }
+
+  input[type=text]{
+    width:100%; padding:14px 16px; font-size:1.15rem; border:2px solid #dfe3ec; border-radius:12px;
+    outline:none; margin-bottom:12px;
+  }
+  input[type=text]:focus{ border-color:var(--gold-dark); }
+  label{ font-size:.85rem; color:var(--sub); display:block; margin:10px 0 4px; text-align:left; }
+  .toggle-row{ display:flex; gap:8px; margin-bottom:12px; }
+  .toggle-row button{ flex:1; background:#e6e9f0; color:var(--sub); font-weight:700; }
+  .toggle-row button.active{ background:var(--sky1); color:#fff; }
+  .class-row{ display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-bottom:12px; }
+  .class-row button{ width:auto; padding:10px 0; font-size:.95rem; font-weight:700; background:#e6e9f0; color:var(--sub); border:none; border-radius:10px; cursor:pointer; }
+  .class-row button.active{ background:var(--sky1); color:#fff; }
+  .setup-msg{ font-size:.85rem; color:var(--bad); min-height:1.2em; margin-bottom:8px; text-align:left; }
+  button{
+    width:100%; padding:14px; font-size:1.1rem; font-weight:700; color:#fff; border:none;
+    border-radius:12px; cursor:pointer; background:linear-gradient(90deg,var(--sky1),var(--sky2));
+    transition:transform .1s; flex:0 0 auto;
+  }
+  button:active{ transform:scale(.98); }
+  button:disabled{ opacity:.5; cursor:default; }
+  #joinView, #joinView .inner{ width:100%; max-width:480px; }
+
+  .waiting{ text-align:center; }
+  .waiting .big{ font-size:3rem; margin-bottom:.6rem; }
+  .pulse{ animation:pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:.4;} }
+
+  .item-guide{ margin:14px auto 0; width:100%; max-width:520px; text-align:left; }
+  .item-guide summary{ cursor:pointer; text-align:center; color:var(--sub); font-size:.85rem; font-weight:700; }
+  .item-guide-intro{ font-size:.8rem; color:var(--sub); text-align:center; margin:8px 0; }
+  .item-guide-list{ max-height:38vh; overflow-y:auto; border:1px solid #e3e8f2; border-radius:10px; padding:10px 12px; }
+  .item-guide-group{ margin-bottom:10px; }
+  .item-guide-group:last-child{ margin-bottom:0; }
+  .item-guide-group h4{ margin:0 0 4px; font-size:.78rem; color:var(--sky1); }
+  .item-guide-row{ font-size:.78rem; line-height:1.5; color:var(--ink); }
+
+  .hud{ display:flex; justify-content:space-between; align-items:center; margin-bottom:1vh; flex:0 0 auto; flex-wrap:wrap; row-gap:4px; }
+  .floor-rank{ display:flex; align-items:center; gap:8px; }
+  .floor-badge{
+    background:linear-gradient(135deg,var(--gold),var(--gold-dark)); color:#3a2c05; font-weight:800;
+    border-radius:14px; padding:8px 16px; font-size:1.25rem; box-shadow:0 4px 10px rgba(197,160,40,.4);
+  }
+  .rank-badge{
+    background:linear-gradient(135deg,var(--sky2),var(--sky1)); color:#fff; font-weight:800;
+    border-radius:14px; padding:6px 14px; font-size:.95rem; box-shadow:0 4px 10px rgba(30,60,114,.35);
+    white-space:nowrap;
+  }
+  .rank-badge:empty{ display:none; }
+  /* 🐾 대기 화면: 상점 · 펫 키우기 따로 (shared/pets.js가 버튼 글자와 창을 채운다) */
+  .pet-choice-wait{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+  .pet-choice-wait button.pt-open-btn{ margin:0; width:100%; padding:12px 6px; font-size:1rem; border-radius:12px; }
+  .pet-choice-wait button.pet-shop-btn, .pet-choice-wait button#petShopBtnWait{ background:#fff4d6; color:#7a5200; border-color:#f0d68a; }
+  .timer{ font-weight:700; color:var(--sky1); font-variant-numeric:tabular-nums; font-size:1.25rem; }
+  .streak{ font-size:.9rem; color:var(--sub); text-align:right; min-height:1.3em; flex:0 0 auto; }
+  /* ⚔️ 라이벌 대결: 나와 라이벌의 층수 차이 */
+  .rival-line{
+    display:flex; align-items:center; justify-content:center; gap:6px; flex:0 0 auto;
+    font-size:.9rem; font-weight:700; border-radius:10px; padding:5px 12px; margin-bottom:.6vh;
+    background:#eef1f7; color:var(--ink); border:2px solid #d7ddea;
+  }
+  .rival-line.ahead{ background:#e7f6ec; border-color:#9fd6b1; color:#1d6b3a; }
+  .rival-line.behind{ background:#fdecea; border-color:#f2b1a9; color:#a4321f; }
+  .rival-line.hidden{ display:none; }
+  .rival-result{ margin-top:.6rem; font-weight:700; font-size:1.05rem; }
+  .rival-result:empty{ display:none; }
+
+  /* ── 보스 레이드 ── */
+  .raid-hud{ display:flex; align-items:center; gap:10px; margin:.6vh 0; padding:8px 12px; border-radius:14px; background:#1b1d33; color:#fff; font-weight:800; }
+  .raid-hud .rb-name{ font-size:.9rem; white-space:nowrap; }
+  .raid-hud .rb-bar{ flex:1; height:14px; background:#3a1a1a; border-radius:8px; overflow:hidden; border:2px solid #0b0b12; }
+  .raid-hud .rb-bar i{ display:block; height:100%; width:100%; background:linear-gradient(#ff6b5a,#b0172a); transition:width .3s; }
+  .raid-hud .rb-hearts{ font-size:1.15rem; letter-spacing:1px; color:#ff4d5e; white-space:nowrap; }
+  .raid-hud .rb-hearts .lost{ color:rgba(255,255,255,.25); }
+  .raid-block{ position:fixed; left:0; right:0; bottom:0; top:0; z-index:40; display:flex; align-items:center; justify-content:center; background:rgba(10,10,20,.72); pointer-events:auto; }
+  .raid-block-box{ background:#fff; color:#222; border-radius:20px; padding:22px 26px; text-align:center; max-width:86vw; box-shadow:0 10px 40px rgba(0,0,0,.4); }
+  .raid-block-box .rbi{ font-size:3rem; line-height:1.1; }
+  .raid-block-box .rbt{ font-size:1.25rem; font-weight:900; margin-top:6px; }
+  .raid-block-box .rbs{ font-size:.95rem; color:#555; margin-top:6px; }
+  .raid-check{ margin:.6vh 0; padding:10px 12px; border-radius:14px; background:#ffe14d; color:#3a2a00; font-weight:900; text-align:center; font-size:1.05rem; animation:raidPulse .5s ease-in-out infinite alternate; }
+  .raid-warn{ margin:.6vh 0; padding:8px 12px; border-radius:14px; background:#ff4d3a; color:#fff; font-weight:900; text-align:center; animation:raidPulse .25s ease-in-out infinite alternate; }
+  @keyframes raidPulse{ from{ transform:scale(1); } to{ transform:scale(1.03); } }
+  .raid-flash.shield{ background:rgba(90,170,255,.4); }
+  .raid-hud .rb-hearts .sh{ font-size:.95rem; }
+  .raid-flash{ position:fixed; inset:0; z-index:39; pointer-events:none; background:rgba(255,40,30,.45); animation:raidFlash .5s ease-out forwards; }
+  @keyframes raidFlash{ from{ opacity:1; } to{ opacity:0; } }
+  .qbox.raid-censor::after{ content:attr(data-censor); position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:2rem; font-weight:900; color:#d7263d; text-shadow:0 0 6px #fff;
+    background:repeating-linear-gradient(0deg, rgba(10,10,10,.93) 0 16px, transparent 16px 34px); border-radius:14px; pointer-events:none; }
+  .qbox{
+    position:relative;
+    background:#f4f6fb; border:2px solid #e3e8f2; border-radius:16px; padding:3vh 3vw; margin:1vh 0;
+    flex:1; min-height:0; display:flex; align-items:center; justify-content:center;
+    overflow-y:auto;
+  }
+  .qbox .qtext-inner{
+    width:100%; font-size:clamp(1.05rem,2.2vw,1.55rem); line-height:1.9;
+    text-align:center; word-break:keep-all; overflow-wrap:break-word;
+  }
+  .qbox .blank-mark{
+    display:inline-block; width:3em; height:0.9em; margin:0 .2em -0.15em;
+    border-bottom:4px solid var(--sky1); border-radius:2px;
+  }
+  .qbox .blank-mark.filled{
+    width:auto; height:auto; margin:0 .12em; padding:0 .12em; vertical-align:baseline;
+    border-bottom-color:var(--bad); color:var(--bad); font-weight:800;
+  }
+  .unit-tag{
+    display:inline-block; font-size:.8rem; color:#fff; background:var(--sky2); border-radius:6px;
+    padding:3px 10px; margin-bottom:.8vh; flex:0 0 auto;
+  }
+  .team-badge{
+    font-size:.85rem; font-weight:800; padding:4px 10px; border-radius:10px; color:#fff;
+    background:var(--tcolor,#999);
+  }
+
+  .fx-slot{ display:flex; flex-direction:column; margin-bottom:.8vh; flex:0 0 auto; min-height:0; }
+  .bonus-banner{
+    box-sizing:border-box; text-align:center; font-weight:800; font-size:1.05rem; color:#7a3b00;
+    background:linear-gradient(90deg,#ffe08a,#ffc857); border-radius:12px; padding:0 8px;
+    flex:0 0 auto; min-height:0; max-height:0; margin-bottom:0; overflow:hidden; opacity:0;
+    transition:max-height .28s ease, padding .28s ease, opacity .2s ease;
+  }
+  .bonus-banner.show{ max-height:90px; padding:8px; margin-bottom:4px; opacity:1; animation:bonusPulse 1s ease-in-out infinite; }
+  @keyframes bonusPulse{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.03); } }
+
+  .avatar-char{
+    font-size:1.9rem; line-height:1; flex:0 0 auto; user-select:none;
+  }
+  .avatar-char.happy{ animation:avatarHappy .8s ease; }
+  @keyframes avatarHappy{
+    0%{ transform:translateY(0) scale(1) rotate(0deg); }
+    25%{ transform:translateY(-16px) scale(1.2) rotate(-10deg); }
+    50%{ transform:translateY(0) scale(1.05) rotate(10deg); }
+    75%{ transform:translateY(-9px) scale(1.12) rotate(-6deg); }
+    100%{ transform:translateY(0) scale(1) rotate(0deg); }
+  }
+  .avatar-char.sad{ animation:avatarSad .9s ease; }
+  @keyframes avatarSad{
+    0%{ transform:translateY(0) rotate(0deg) scale(1); }
+    20%{ transform:translateY(5px) rotate(-7deg) scale(.97); }
+    40%{ transform:translateY(9px) rotate(7deg) scale(.95); }
+    60%{ transform:translateY(9px) rotate(-5deg) scale(.95); }
+    100%{ transform:translateY(3px) rotate(0deg) scale(.97); }
+  }
+
+  .feedback{
+    box-sizing:border-box; text-align:center; font-weight:800; font-size:1.15rem; border-radius:12px; padding:0 10px;
+    flex:0 0 auto; min-height:0; max-height:0; margin-bottom:0; overflow:hidden; opacity:0;
+    transition:max-height .28s ease, padding .28s ease, margin-bottom .28s ease, opacity .2s ease;
+  }
+  .feedback.show{ max-height:90px; padding:10px; margin-bottom:.8vh; opacity:1; }
+  .feedback.correct{ background:#e6f7ec; color:var(--good); }
+  .feedback.wrong{ background:#fbeaea; color:var(--bad); }
+
+  .answer-row{ display:flex; gap:10px; flex:0 0 auto; }
+  .answer-row input[type=text]{ flex:1; margin-bottom:0; }
+  .answer-row button{ width:auto; padding:14px 28px; flex:0 0 auto; }
+
+  .floor-badge{ transition:transform .15s ease; }
+  .floor-badge.pop{ animation:floorPop .5s ease; }
+  @keyframes floorPop{
+    0%{ transform:scale(1); }
+    35%{ transform:scale(1.35); filter:drop-shadow(0 0 10px #ffe9a8); }
+    100%{ transform:scale(1); }
+  }
+
+  .ended{ text-align:center; }
+  .duel-abort{ position:fixed; inset:0; z-index:9500; background:linear-gradient(180deg,#0f2447,#1e3c72 60%,#2a5298); display:flex; padding:16px; overflow-y:auto; }
+  .duel-abort-box{ margin:auto; width:min(380px,100%); background:#fff; color:var(--ink); border-radius:18px; padding:22px 20px 18px; text-align:center; box-shadow:0 18px 44px rgba(0,0,0,.4); }
+  .duel-abort-box .dbig{ font-size:2.6rem; margin-bottom:6px; }
+  .duel-abort-box .dmsg{ white-space:pre-line; font-size:1.1rem; font-weight:800; line-height:1.5; margin-bottom:16px; word-break:keep-all; }
+  .duel-quit-row{ display:none; margin-top:8px; }
+  body.duel .duel-quit-row{ display:flex; }
+  .duel-quit-row button{ width:auto; margin-left:auto; padding:8px 14px; font-size:.9rem; background:#c96f5b; }
+  .duel-only{ display:none; }
+  body.duel .duel-only{ display:block; }
+  body.duel #soloBtnWait, body.duel #titlesBtnWait, body.duel #backBtnWait, body.duel .pet-choice-wait, body.duel .wait-notice, body.duel #titlesBtnEnd, body.duel #chatBtn{ display:none !important; }
+  .ended .big{ font-size:3.4rem; font-weight:800; color:var(--sky1); margin:6px 0; }
+  /* 보스 레이드: 탑 오르기 층수·등수 대신 레이드 결과를 크게 */
+  body.raid-on .floor-badge, body.raid-on .rank-badge{ display:none !important; }
+  #endedView.raid #finalRank, #endedView.raid .big{ display:none; }
+  #endedView.raid #raidResult{ font-size:1.5rem; font-weight:900; margin:14px 0; line-height:1.5; }
+  .final-rank{ font-size:1.1rem; font-weight:700; color:var(--sub); margin-bottom:.4rem; min-height:1.4em; }
+  .final-rank.rank1{ font-size:1.6rem; color:var(--gold-dark); animation:rank1Pop .7s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes rank1Pop{ 0%{ transform:scale(.5); opacity:0; } 100%{ transform:scale(1); opacity:1; } }
+
+  .hidden{ display:none !important; }
+  /* ── 선생님과 쪽지 (게임 중에도) ── */
+  .msg-open-btn{ position:absolute; top:12px; right:16px; z-index:5; width:auto; padding:6px 12px; font-size:.8rem; font-weight:800;
+    background:#dbe6fb; color:var(--sky1); border:none; border-radius:999px; cursor:pointer; }
+  .msg-open-btn.has-unread{ background:#ffe08a; color:#5a4300; animation:msgPulse 1.2s ease-in-out infinite; }
+  @keyframes msgPulse{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.08); } }
+  .msg-open-btn .unread-badge{ position:absolute; top:-6px; right:-6px; background:var(--bad); color:#fff; font-size:.65rem; font-weight:800; border-radius:999px; padding:1px 5px; min-width:16px; text-align:center; }
+  .chat-panel{ position:fixed; inset:0; margin:auto; width:min(92vw,420px); height:min(70vh,480px); height:min(70dvh,480px); z-index:200; background:#fff; border-radius:18px; box-shadow:0 0 0 100vmax rgba(0,0,0,.45); display:flex; flex-direction:column; padding:14px 14px; }
+  .chat-panel-head{ display:flex; align-items:center; gap:8px; flex:0 0 auto; margin-bottom:1.4vh; }
+  .chat-panel-head .title{ font-size:1.1rem; font-weight:800; color:var(--sky1); }
+  .chat-panel-head .close{ margin-left:auto; width:auto; flex:0 0 auto; background:#e6e9f0; color:var(--sub); padding:8px 14px; font-size:.9rem; border-radius:10px; border:none; cursor:pointer; }
+  .chat-log{ flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; border:1px solid #dde3ee; border-radius:12px; padding:10px; background:#f4f6fb; display:flex; flex-direction:column; gap:8px; }
+  .chat-row{ display:flex; align-items:flex-end; gap:6px; }
+  .chat-row.me{ justify-content:flex-end; }
+  .chat-row.admin{ justify-content:flex-start; }
+  .chat-unread{ font-size:.68rem; font-weight:800; color:var(--gold-dark); flex:0 0 auto; }
+  .chat-msg{ max-width:78%; padding:8px 12px; border-radius:12px; font-size:.92rem; line-height:1.5; word-break:break-word; }
+  .chat-msg.me{ background:var(--sky1); color:#fff; border-bottom-right-radius:3px; }
+  .chat-msg.admin{ background:#fff; border:1px solid #dde3ee; border-bottom-left-radius:3px; }
+  .chat-msg .ct{ font-size:.68rem; opacity:.7; margin-top:3px; }
+  .chat-input-row{ display:flex; gap:8px; flex:0 0 auto; margin-top:10px; }
+  .chat-input-row input[type=text]{ flex:1; margin:0; }
+  .chat-input-row button{ width:auto; flex:0 0 auto; padding:12px 20px; }
+  .conn-warn{ position:fixed; left:0; right:0; bottom:0; background:#d9534f; color:#fff; text-align:center;
+    font-size:.8rem; padding:6px; z-index:5; display:none; }
+  .conn-warn.show{ display:block; }
+
+  /* ── 아이템전 ── */
+  .festival-banner{
+    box-sizing:border-box; text-align:center; font-weight:800; font-size:1.05rem; color:#5a3d00;
+    background:linear-gradient(90deg,#ffe08a,#a6e8ff,#ffd0f0); border-radius:12px; padding:0 8px;
+    flex:0 0 auto; min-height:0; max-height:0; margin-bottom:0; overflow:hidden; opacity:0;
+    transition:max-height .28s ease, padding .28s ease, opacity .2s ease;
+  }
+  .festival-banner.show{ max-height:90px; padding:8px; margin-bottom:4px; opacity:1; animation:bonusPulse 1s ease-in-out infinite; }
+  .debuff-banner{
+    box-sizing:border-box; text-align:center; font-weight:800; font-size:1.05rem; color:#fff;
+    background:linear-gradient(90deg,#4b5563,#6b7280); border-radius:12px; padding:0 8px;
+    flex:0 0 auto; min-height:0; max-height:0; margin-bottom:0; overflow:hidden; opacity:0;
+    transition:max-height .28s ease, padding .28s ease, opacity .2s ease;
+  }
+  .debuff-banner.show{ max-height:90px; padding:8px; margin-bottom:4px; opacity:1; animation:bonusPulse 1s ease-in-out infinite; }
+  .atk-banner{
+    box-sizing:border-box; text-align:center; font-weight:800; font-size:1.05rem; color:#fff;
+    background:linear-gradient(90deg,#7c2d12,#b91c1c); border-radius:12px; padding:0 8px;
+    flex:0 0 auto; min-height:0; max-height:0; margin-bottom:0; overflow:hidden; opacity:0;
+    transition:max-height .28s ease, padding .28s ease, opacity .2s ease;
+  }
+  .atk-banner.show{ max-height:90px; padding:8px; margin-bottom:4px; opacity:1; animation:bonusPulse 1s ease-in-out infinite; }
+  .item-alert{
+    box-sizing:border-box; text-align:center; font-weight:800; font-size:1rem; color:#5b3a00;
+    background:linear-gradient(90deg,#fff0c8,#ffe08a); border-radius:12px; padding:0 8px;
+    flex:0 0 auto; min-height:0; max-height:0; margin-bottom:0; overflow:hidden; opacity:0;
+    transition:max-height .2s ease, padding .2s ease, margin-bottom .2s ease, opacity .15s ease;
+  }
+  .item-alert.show{ max-height:90px; padding:8px; margin-bottom:.8vh; opacity:1; animation:bonusPulse 1.1s ease-in-out infinite; }
+  .combo-overlay{
+    position:fixed; inset:0; background:rgba(20,10,0,.6); z-index:50;
+    display:flex; align-items:center; justify-content:center; padding:16px;
+  }
+  .combo-modal{
+    background:linear-gradient(160deg,#fff7e0,#ffe9b8); border-radius:18px; padding:20px 16px;
+    max-width:360px; width:100%; text-align:center; box-shadow:0 12px 30px rgba(0,0,0,.35);
+  }
+  .combo-title{ font-weight:800; font-size:1.05rem; color:#5b3a00; margin-bottom:14px; }
+  .combo-cards{ display:flex; justify-content:center; gap:10px; margin-bottom:12px; }
+  .combo-card{
+    position:relative;
+    width:64px; height:88px; border-radius:10px; border:none; cursor:pointer;
+    background:linear-gradient(135deg,#7c3aed,#a855f7); box-shadow:0 4px 10px rgba(0,0,0,.25);
+    font-size:1.8rem; display:flex; align-items:center; justify-content:center; color:#fff;
+    transition:transform .25s ease, background .25s ease; padding:0;
+  }
+  .combo-card::before{
+    content: attr(data-key); position:absolute; top:5px; left:7px;
+    font-size:.7rem; font-weight:800; opacity:.85;
+  }
+  .combo-card.flipped::before{ display:none; }
+  .combo-card.flipped{
+    background:linear-gradient(135deg,#ffe08a,#ffc857); color:#5b3a00; font-size:1.1rem;
+    font-weight:800; transform:scale(1.06); cursor:default;
+  }
+  .combo-card.chosen{ outline:3px solid #16a34a; }
+  .combo-result{ font-weight:800; font-size:1.1rem; color:#5b3a00; min-height:1.4em; }
+  .combo-hint{ font-size:.76rem; color:#8a7a5a; margin-top:2px; }
+  .qbox.fogged .qtext-inner{ filter:blur(7px); transition:filter .4s ease; }
+  .qbox.shaking .qtext-inner{ animation:eqShake .35s ease-in-out infinite; }
+  @keyframes eqShake{
+    0%,100%{ transform:translate(0,0) rotate(0deg); }
+    25%{ transform:translate(-4px,2px) rotate(-1deg); }
+    50%{ transform:translate(4px,-2px) rotate(1deg); }
+    75%{ transform:translate(-3px,-3px) rotate(-1deg); }
+  }
+  .scramble-ch{ display:inline-block; white-space:pre; }
+  /* 벌떼: PC는 벌 900마리가 문제를 덮고, 휴대폰(.lite)은 움직이지 않는 벌집 무늬 막이 문제를 가린 위로
+     소수의 벌만 날아다닌다 — 휴대폰에서 900마리를 각각 애니메이션하면 심하게 버벅여서 나눔 */
+  .bee-layer{ position:absolute; inset:0; overflow:hidden; border-radius:16px; pointer-events:none; display:none; }
+  .bee-layer.lite{
+    background:
+      radial-gradient(circle at 50% 50%, #FFEC96 0 38%, transparent 40%) 0 0/26px 26px,
+      radial-gradient(circle at 50% 50%, #FFEC96 0 38%, transparent 40%) 13px 13px/26px 26px,
+      #ECB228;
+  }
+  .qbox.beeswarm .bee-layer{ display:block; }
+  .bee-layer span{
+    position:absolute; left:0; top:0; opacity:.96; will-change:transform;
+    animation-name:beeSwarm; animation-timing-function:linear; animation-iteration-count:infinite;
+  }
+  @keyframes beeSwarm{
+    0%{ transform:translate(var(--x0),var(--y0)) rotate(0deg); }
+    25%{ transform:translate(var(--x1),var(--y1)) rotate(-16deg); }
+    50%{ transform:translate(var(--x2),var(--y2)) rotate(10deg); }
+    75%{ transform:translate(var(--x3),var(--y3)) rotate(-8deg); }
+    100%{ transform:translate(var(--x4),var(--y4)) rotate(4deg); }
+  }
+  .pet-ab-line{ text-align:center; font-size:.74rem; font-weight:700; color:#5b4bb0; flex:0 0 auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pet-ab-line:empty{ display:none; }
+  .item-hint-line{ text-align:center; font-size:.78rem; color:var(--sub); flex:0 0 auto; min-height:1.05em; margin-top:.6vh; }
+  .item-bar{ margin-top:.6vh; flex:0 0 auto; min-height:64px; display:flex; gap:8px; }
+  .item-btn{
+    flex:1 1 auto; min-width:0; width:auto; padding:11px 14px; font-size:1.02rem; font-weight:800; color:#3a2c05;
+    background:linear-gradient(135deg,var(--gold),var(--gold-dark)); border:none; border-radius:12px;
+    box-shadow:0 4px 12px rgba(197,160,40,.4); cursor:pointer; animation:itemPop .35s ease;
+  }
+  .item-btn small{ display:block; font-weight:600; font-size:.72rem; opacity:.82; margin-top:2px; }
+  .item-btn:disabled{ opacity:.55; }
+  .item-discard-btn{
+    flex:0 0 auto; width:auto; padding:11px 16px; font-size:.9rem; font-weight:700;
+    color:var(--sub); background:#eef1f7; border:none; border-radius:12px;
+    box-shadow:none; cursor:pointer; animation:itemPop .35s ease;
+  }
+  .item-discard-btn:disabled{ opacity:.55; }
+  @keyframes itemPop{ 0%{ transform:scale(.6); opacity:0; } 100%{ transform:scale(1); opacity:1; } }
+
+  /* 스마트폰(세로 화면)에서는 16:9 카드 대신 화면 전체를 채우는 세로형 레이아웃으로 자동 전환.
+     내용이 화면보다 길거나(배너 여러 개) 키보드가 올라오면 페이지가 세로로 스크롤되도록 한다. */
+  @media (max-width:700px), (orientation:portrait){
+    html, body{ height:auto; }
+    body{
+      padding:0; overflow:visible; display:block;   /* flex 중앙정렬 해제 → 위에서부터 정상 스크롤 */
+      min-height:100vh; min-height:100dvh;
+    }
+    .sky-layer{ position:fixed; }                   /* 배경 별·구름이 스크롤 길이를 늘리지 않도록 고정 */
+    .card{
+      width:100vw; height:auto; max-height:none;
+      aspect-ratio:auto; border-radius:0; box-shadow:none;
+      padding:3vh 5vw calc(4vh + env(safe-area-inset-bottom));
+      overflow:visible;
+    }
+    .view{ flex:0 0 auto; }                         /* 뷰가 화면에 억지로 안 맞춰지고 내용만큼 늘어남 */
+    .view.center{ min-height:80vh; min-height:80dvh; justify-content:center; }
+    .qbox{ flex:0 0 auto; overflow:visible; min-height:20vh; }  /* 문제 박스 내부 스크롤 대신 페이지가 스크롤 */
+    .play-scroll{ flex:0 0 auto; }
+    /* 엑셀 틀고정처럼: 층수·타이머·아이템 알림 줄은 화면 상단에 고정, 그 아래만 스크롤 */
+    .play-top{
+      position:-webkit-sticky; position:sticky; top:0; z-index:6; background:var(--card);
+      margin:0 -5vw; padding:2px 5vw 6px;
+      box-shadow:0 6px 12px -6px rgba(0,0,0,.28);
+    }
+  }
+
+  /* 노트북에서 창을 좌우로 분할(반쪽 화면)하면 가로 화면이지만 16:9보다 세로로 길어져,
+     고정 16:9 카드가 세로 공간을 못 써 문제 박스만 안쪽 스크롤되는 문제가 생긴다.
+     이 경우 카드의 고정 비율을 풀고 내용 높이에 맞춰 늘어나게(+ 필요하면 페이지 스크롤) 한다. */
+  @media (min-width:701px) and (orientation:landscape) and (max-aspect-ratio:16/9){
+    html, body{ height:auto; }
+    body{
+      display:block; overflow-x:hidden; overflow-y:auto;
+      padding:20px 16px 28px; min-height:100vh;
+    }
+    .sky-layer{ position:fixed; }
+    .card{
+      width:min(1100px, 94vw); margin:0 auto;
+      aspect-ratio:auto; height:auto; max-height:none;
+    }
+    .view{ flex:0 0 auto; }
+    .view.center{ min-height:calc(100vh - 120px); justify-content:center; }
+    .play-scroll{ flex:0 0 auto; }
+    .qbox{ flex:0 0 auto; overflow:visible; min-height:26vh; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sky-layer" id="skyLayer"></div>
+
+<div class="card">
+  <h1>💡 상식 탑 오르기</h1>
+  <button type="button" id="msgOpenBtn" class="msg-open-btn hidden">💬 쪽지<span class="unread-badge hidden" id="msgUnreadBadge"></span></button>
+  <div id="chatPanel" class="chat-panel hidden">
+    <div class="chat-panel-head">
+      <div class="title">💬 선생님과 쪽지</div>
+      <button type="button" class="close" id="chatPanelClose">닫기 ✕</button>
+    </div>
+    <div class="chat-log" id="chatLog"></div>
+    <div class="chat-input-row">
+      <input type="text" id="chatInput" placeholder="메시지 입력 후 Enter" maxlength="300" autocomplete="off">
+      <button type="button" id="chatSendBtn">보내기</button>
+    </div>
+  </div>
+
+  <div id="joinView" class="view center hidden">
+    <div class="inner">
+      <p class="sub">학년·반을 고르고 이름을 입력한 뒤 참여하세요. 선생님이 게임을 시작하면 자동으로 시작됩니다.</p>
+      <label>학년</label>
+      <div class="toggle-row" id="gradeRow">
+        <button type="button" data-grade="1">1학년</button>
+        <button type="button" data-grade="2">2학년</button>
+      </div>
+      <label>반</label>
+      <div class="class-row" id="classRow">
+        <button type="button" data-class="1">1반</button>
+        <button type="button" data-class="2">2반</button>
+        <button type="button" data-class="3">3반</button>
+        <button type="button" data-class="4">4반</button>
+        <button type="button" data-class="5">5반</button>
+        <button type="button" data-class="6">6반</button>
+        <button type="button" data-class="7">7반</button>
+        <button type="button" data-class="8">8반</button>
+        <button type="button" data-class="9">9반</button>
+        <button type="button" data-class="10">10반</button>
+      </div>
+      <label>이름</label>
+      <input type="text" id="nameInput" placeholder="이름 (예: 홍길동)" maxlength="20">
+      <div class="setup-msg" id="joinMsg"></div>
+      <button id="joinBtn">참여하기</button>
+    </div>
+  </div>
+
+  <div id="waitingView" class="view center hidden">
+    <div class="waiting">
+      <div class="big pulse">🕐</div>
+      <div id="waitName" style="font-weight:700; margin-bottom:4px; font-size:1.1rem;"></div>
+      <div class="sub" id="waitSub">선생님이 게임을 시작하기를 기다리는 중...</div>
+      <div class="wait-notice" style="margin:12px auto 14px; max-width:340px; padding:10px 14px; border:1px solid var(--gold); border-radius:10px; background:#fff8e1; font-size:.9rem; line-height:1.6; color:var(--ink);">
+        ⚠️ <b>선생님과 함께하는 수업시간이 아니면<br>게임을 시작할 수 없어요.</b>
+      </div>
+      <button type="button" class="duel-only" id="duelBackWait" style="margin:0 auto 12px;">‹ 대결 나가기</button>
+      <button type="button" id="soloBtnWait" hidden style="margin:0 0 12px;">🧗 혼자 연습하기</button>
+      <button type="button" id="titlesBtnWait">🏅 칭호 도감</button>
+      <div class="pet-choice-wait">
+        <button type="button" id="petShopBtnWait" class="pet-shop-btn">🏪 상점</button>
+        <button type="button" id="petCareBtnWait">🐾 펫 키우기</button>
+      </div>
+      <button type="button" id="backBtnWait" style="display:block; margin:14px auto 0; width:auto; padding:4px 8px; background:none; border:none; box-shadow:none; color:var(--sub); font-size:.9rem; font-weight:600; text-decoration:underline; cursor:pointer;">‹ 과목 다시 고르기</button>
+      <details id="itemGuide" class="item-guide hidden">
+        <summary>🎒 아이템 설명 보기</summary>
+        <div class="item-guide-intro" id="itemGuideIntro"></div>
+        <div class="item-guide-intro">⌨️ 아이템 사용은 <b>Ctrl</b> 키, 버리기는 <b>Esc</b> 키로도 할 수 있어요 (마우스로 버튼을 눌러도 돼요)</div>
+        <div class="item-guide-list" id="itemGuideList"></div>
+      </details>
+    </div>
+  </div>
+
+  <div id="playView" class="view hidden">
+    <div class="play-top">
+      <div class="fx-slot">
+        <div class="bonus-banner" id="bonusBanner">🔥 2배 찬스! <span id="bonusRemain"></span>초 남음</div>
+        <div class="festival-banner" id="festivalBanner">🌈 <span id="festivalWho"></span>축제! <span id="festivalScope">모두</span> 2배 · <span id="festivalRemain"></span>초 남음</div>
+        <div class="festival-banner" id="soloFestBanner">🛋️ 방구석 축제! 나만 2배 · <span id="soloFestRemain"></span>초 남음</div>
+        <div class="festival-banner" id="comboSparkBanner">🎇 콤보 스파크! 정답마다 카드 뒤집기 · <span id="comboSparkRemain"></span>초 남음</div>
+        <div class="festival-banner" id="goldenbellBanner">🎯 골든벨 문제! 맞히면 ×3 · 틀리면 -2</div>
+        <div class="festival-banner" id="jackpotBanner">🎲 인생 한방! 맞히면 +20 · 틀리면 -10</div>
+        <div class="festival-banner" id="snowballBanner">🌀 눈덩이! 다음 정답에 연속 수만큼 추가 (최대 10)</div>
+        <div class="festival-banner" id="vestBanner">🛟 구명조끼! 틀려도 안전 · <span id="vestRemain"></span>초 남음</div>
+        <div class="festival-banner" id="shieldBanner">🔰 쉴드! 모든 방해에 무적 · <span id="shieldRemain"></span>초 남음</div>
+        <div class="festival-banner" id="cloverBanner">🍀 네잎클로버! 정답마다 행운 · <span id="cloverRemain"></span>초 남음</div>
+        <div class="festival-banner" id="mirrorBanner">🪞 반사경 대기 중 · <span id="mirrorRemain"></span>초 남음</div>
+        <div class="festival-banner" id="sirenBanner">🚨 사이렌 대기 중 · <span id="sirenRemain"></span>초 남음</div>
+        <div class="debuff-banner" id="fogBanner">🌫️ <span id="fogLabel">안개</span>! 문제가 흐려요 · <span id="fogRemain"></span>초 남음</div>
+        <div class="debuff-banner" id="iceBanner">🧊 <span id="iceLabel">얼음</span>! 얼음이 녹을 때까지 제출 불가 (답은 미리 입력 가능) · <span id="iceRemain"></span>초 남음</div>
+        <div class="debuff-banner" id="waterballoonBanner">💧 <span id="waterballoonLabel">물풍선</span>! 물기가 마를 때까지 제출 불가 (답은 미리 입력 가능) · <span id="waterballoonRemain"></span>초 남음</div>
+        <div class="debuff-banner" id="earthquakeBanner">📳 <span id="earthquakeLabel">지진</span>! 화면이 흔들려요 · <span id="earthquakeRemain"></span>초 남음</div>
+        <div class="debuff-banner" id="beeBanner">🐝 <span id="beeLabel">벌떼</span>! 문제가 가려져요 · <span id="beeRemain"></span>초 남음</div>
+        <div class="atk-banner" id="stealAtkBanner">🥷⏳ 강탈 공격 중··· <span id="stealAtkRemain"></span>초 후 결과!</div>
+        <div class="atk-banner" id="stealDefBanner">🥷⏳ 강탈당했다! <span id="stealDefRemain"></span>초 안에 맞히면 방어!</div>
+      </div>
+      <div class="item-alert" id="itemAlert"></div>
+      <div class="hud">
+        <div class="floor-rank">
+          <div class="avatar-char" id="avatarChar">🧗</div>
+          <div class="floor-badge">🏢 <span id="floorVal">0</span><span class="u-unit">층</span></div>
+          <span class="rank-badge" id="rankBadge"></span>
+        </div>
+        <span class="team-badge hidden" id="teamBadge"></span>
+        <div class="timer">⏱ <span id="timerVal">--:--</span></div>
+      </div>
+      <div class="rival-line hidden" id="rivalLine"></div>
+      <div class="streak" id="streakVal"></div>
+    </div>
+
+    <div class="play-scroll">
+      <div id="feedback" class="feedback"></div>
+
+      <div class="raid-hud hidden" id="raidHud">
+        <span class="rb-name" id="raidBossName">👹 보스</span>
+        <div class="rb-bar"><i id="raidHpFill"></i></div>
+        <span class="rb-hearts" id="raidHearts"></span>
+      </div>
+      <div class="raid-warn hidden" id="raidWarn">⚠ 보스가 나를 노린다!</div>
+      <div class="raid-check hidden" id="raidCheck"></div>
+      <div class="unit-tag" id="unitTag"></div>
+      <div class="qbox" id="qbox"><div class="qtext-inner" id="qText">문제를 불러오는 중...</div><div class="bee-layer" id="beeLayer"></div></div>
+
+      <div class="answer-row">
+        <input type="text" id="answerInput" placeholder="정답 입력 후 Enter" autocomplete="off">
+        <button id="submitBtn">제출</button>
+      </div>
+      <div class="duel-quit-row"><button type="button" id="duelQuitBtn">■ 대결 중단하기</button></div>
+
+      <div class="item-hint-line" id="itemHintLine"></div>
+      <div class="pet-ab-line" id="petAbLine"></div>
+      <div class="item-bar" id="itemBar"></div>
+    </div>
+  </div>
+
+  <div class="raid-block hidden" id="raidBlock"><div class="raid-block-box"><div class="rbi" id="raidBlockIcon"></div><div class="rbt" id="raidBlockText"></div><div class="rbs" id="raidBlockSub"></div></div></div>
+  <div id="endedView" class="view center hidden">
+    <div class="ended">
+      <div id="finalRank" class="final-rank"></div>
+      <div>🏁 게임 종료!</div>
+      <div class="big"><span id="finalFloor">0</span><span class="u-unit">층</span></div>
+      <div class="sub" id="finalStat"></div>
+      <div class="rival-result" id="rivalResult"></div>
+      <div class="rival-result hidden" id="raidResult"></div>
+      <button type="button" class="duel-only" id="duelBackEnd" style="margin:12px auto 0;">🧗 혼자 연습으로 돌아가기</button>
+      <button type="button" id="titlesBtnEnd">🏅 칭호 도감</button>
+      <div class="pet-choice-wait">
+        <button type="button" id="petShopBtnEnd" class="pet-shop-btn">🏪 상점</button>
+        <button type="button" id="petCareBtnEnd">🐾 펫 키우기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="combo-overlay hidden" id="comboOverlay">
+  <div class="combo-modal">
+    <div class="combo-title">🎇 콤보 스파크! 카드를 한 장 골라보세요</div>
+    <div class="combo-cards" id="comboCards"></div>
+    <div class="combo-result" id="comboResult"></div>
+  </div>
+</div>
+
+<div class="combo-overlay hidden" id="mineOverlay">
+  <div class="combo-modal">
+    <div class="combo-title" id="mineTitle">💣 지뢰! 카드를 한 장 골라보세요</div>
+    <div class="combo-cards" id="mineCards"></div>
+    <div class="combo-result" id="mineResult"></div>
+    <div class="combo-hint">⌨️ 숫자키 1·2·3으로도 고를 수 있어요</div>
+  </div>
+</div>
+
+<div id="duelAbortOverlay" class="duel-abort hidden"><div class="duel-abort-box">
+  <div class="dbig">⚔️</div>
+  <div class="dmsg" id="duelAbortMsg"></div>
+  <button type="button" id="duelAbortOk">확인</button>
+</div></div>
+
+<div class="conn-warn" id="connWarn">인터넷 연결을 확인해주세요</div>
+
+<script type="module">
+import {
+  roomRef, ref, db, onValue, onChildAdded, onChildChanged, get, set, update, push, runTransaction, onDisconnect, serverNow, escapeHtml, chatRef,
+  presenceRef, OFFLINE_MARK, isOffline, sweepOfflinePlayers, autoResetIfStale, watchForUpdate,
+  isCorrect, computeGain, fmtTime, shuffle, pickAvatarEmoji, rankedPlayers,
+  recencyWeightFn, weightedQueue,
+  teamInfo, teamStandings, activeBonus,
+  ITEMS, ITEM_FX_MS, rollItem, rollLottery, inTopGroup, inTopRanks, NANTA_TARGET_TOP, inBottomGroup, inLowerHalf, isLastGroup, attackCandidates, pickAttackTarget, pickTargetTeam, teamAttackBias, isTeamLeader
+} from '../shared/lib.js?v=20261204a';
+import { mountTitles } from '../shared/titles.js?v=20261130c';
+import { mountPets } from '../shared/pets.js?v=20261212a';
+
+const BASE_ROOM = 'common';
+// ⚔️ 1:1 대결: solo.html에서 만든 임시 방(duel_<id>)으로 들어온다. 문제는 원래 과목 방에서 가져오고, 기록(칭호·코인·수업 로그)은 쌓지 않는다.
+const DUEL_ID = (()=>{ const v = new URLSearchParams(location.search).get('duel') || ''; return /^[A-Za-z0-9_-]{4,40}$/.test(v) ? v : ''; })();
+const DUEL_ROLE = new URLSearchParams(location.search).get('role') === 'b' ? 'B' : 'A';
+const ROOM = DUEL_ID ? 'duel_' + DUEL_ID : BASE_ROOM;
+if(DUEL_ID) document.body.classList.add('duel');
+const STORAGE_ID_KEY = 'rg_fb_' + ROOM + '_player_id';
+// student.html(학생용 시작 화면)·solo.html과 공유하는 학년·반·이름 — 과목과 무관한 값이라
+// 최상위 roster/<학년-반>과도 그대로 맞춰 쓸 수 있다.
+const SHARED_GRADE_KEY = 'rg_fb_grade';
+const SHARED_CLASS_KEY = 'rg_fb_class';
+const SHARED_NAME_KEY = 'rg_fb_name';
+
+let playerId = DUEL_ID ? DUEL_ROLE : (localStorage.getItem(STORAGE_ID_KEY) || '');
+let selectedGrade = localStorage.getItem(SHARED_GRADE_KEY) || null;
+let selectedClass = localStorage.getItem(SHARED_CLASS_KEY) || null;
+let playerName = localStorage.getItem(SHARED_NAME_KEY) || '';
+function classKey(){ return (selectedGrade && selectedClass) ? (selectedGrade + '-' + selectedClass) : null; }
+// 선생님이 반별 명단을 등록해 두면, 그 학년·반은 명단에 있는 이름만 참여할 수 있다.
+// 명단을 한 명도 등록하지 않은 학년·반은 제한 없이 통과시킨다.
+async function checkRosterAllowed(cls, name){
+  try{
+    const snap = await get(ref(db, 'roster/' + cls));
+    const roster = snap.val();
+    if(roster && Object.keys(roster).length > 0 && !roster[name]) return false;
+  }catch(_e){ /* 명단 조회 실패 시엔 참여에 지장 없도록 통과시킨다 */ }
+  return true;
+}
+
+let questionsObj = {};
+// 🏅 칭호 수집 (shared/titles.js) — 대표 칭호는 players/<id>/title로 올려 전광판 이름 위에 띄운다
+const titles = mountTitles({ db, ref, get, update, onValue, runTransaction, serverNow, escapeHtml }, {
+  room: BASE_ROOM,
+  getQuestions: () => questionsObj,
+  onRep: (info) => { if(playerId) update(roomRef(ROOM, 'players', playerId), { title: info }).catch(()=>{}); }
+});
+// 🐾 펫 (shared/pets.js) — 맞히면 코인, 데려간 펫은 players/<id>/pet으로 올려 전광판 탑에 내 캐릭터로 띄운다
+const pets = mountPets({ db, ref, get, runTransaction, onValue, serverNow, escapeHtml }, {
+  source: 'class',
+  onPet: (info) => { if(playerId) update(roomRef(ROOM, 'players', playerId), { pet: info }).catch(()=>{}); }
+});
+let roundHits = 0;        // 이번 라운드에 실제로 맞은 방해 수 (숨은 칭호 '불굴의 의지')
+let lastNotFirstAt = 0;   // 이번 라운드에서 마지막으로 1등이 아니었던 시각 (숨은 칭호 '극장골')
+let roundState = { status: 'idle', units: [], duration_sec: 300, end_time: null, token: 0, order: 'random', weight: 'even', qids: [], team_mode:false, team_count:4, bonus:[], items_mode:'off' };
+
+// 진행 단위: 개인전=탑 오르기(층), 2팀=줄다리기(cm), 3팀 이상=땅따먹기(평)
+function unitLabel(){
+  if(roundState && roundState.team_mode) return Number(roundState.team_count) === 2 ? 'cm' : '평';
+  return '층';
+}
+function gainVerb(){
+  if(roundState && roundState.team_mode) return Number(roundState.team_count) === 2 ? '당겼어요' : '넓혔어요';
+  return '올라갑니다';
+}
+function refreshUnitLabels(){
+  const u = unitLabel();
+  document.querySelectorAll('.u-unit').forEach(node=> node.textContent = u);
+}
+let lastSeenToken = null;
+let prevEffective = null;
+
+let queue = [];
+let retryList = [];         // 오답 재출제 대기열: [{qid, wait}] — 다른 문제를 wait개 낸 뒤 다시 출제
+let retryMiss = {};         // qid별 오답 횟수 (재출제 간격·횟수 제한에 사용)
+let currentIsRetry = false; // 지금 화면의 문제가 오답 복습으로 다시 낸 것인지
+const RETRY_GAP = 3;        // 오답 후 다른 문제를 이만큼 낸 뒤 다시 출제 (틀릴수록 간격이 늘어남)
+const RETRY_MAX = 12;       // 대기열 상한 (초과하면 오래된 것부터 버림)
+const RETRY_TRIES = 4;      // 한 문제를 강제로 다시 내는 최대 횟수 (이후엔 일반 출제에만 맡김)
+let currentQid = null;
+let currentQuestion = null;
+let currentStartedAt = null;
+let lastQid = null;
+let lastFloor = 0;
+let kicked = false;
+let myAnswered = false; // 이번 라운드에서 한 문제라도 제출했는지 (아직 안 했으면 종료 화면 대신 대기 화면을 보여줌)
+let unitStats = {};        // 이번 라운드 단원별 정답/오답 { 단원명: {c, w} } — 라운드 종료 시 class_log에 기록
+let qStats = {};           // 이번 라운드 문제별 정답/오답 { qid: {c, w, last} } — 관리자 분석 + 혼자 연습 복습 추천용
+let wrongMap = new Map();  // 이번 라운드에서 아직 못 맞힌 문제 { qid => {qid, unit, qtext, answer, ts, src} } — class_log에 남겨 혼자 연습 '복습 추천'으로 이어짐
+let classLogWritten = false; // 이번 라운드 class_log를 이미 기록했는지(중복 기록 방지)
+// 답을 제출한 뒤 다음 문제가 나올 때까지는 다시 제출하지 못하게 막는다 — 해독·얼음 해제 타이머 등이
+// 그 사이에 입력창을 다시 켜 버려도(특히 콤보 스파크 카드를 고르는 동안) 같은 문제로 점수를 두 번 받지 않도록
+let submitBusy = false;
+
+// ── 아이템전 상태 ──
+let itemsMode = 'off';       // 'off' | 'nanta' | 'spicy' (round.items_mode)
+let heldItem = null;         // 보유 중인 아이템 key (players/<id>/item 과 동기화)
+let allPlayers = [];         // [{id, ...}] — 방해 대상 계산용
+let myTeam = null;           // 팀전에서 내 팀 key (players/<id>/team 과 동기화)
+let myPrevRankMap = null;    // 지난 스냅샷의 { id: 등수 } — 개인전 추월 알림용
+let myLastOvertakeAt = 0;    // 마지막 개인 추월 알림 시각
+const MY_OVERTAKE_CD = 4000; // 개인 추월 알림 최소 간격(ms)
+let myBoost = 0;             // 남은 '부스터' 2배 횟수
+let myShield = false;        // '콤보 방패' 활성 — 다음 오답에 연속 유지
+let mySnailNext = 0;         // '느림보' 피격 — 남은 제한 정답 수(각 +1층). 매운맛·난타전 모두 2회
+let festivalUntil = 0;       // '축제' 종료 시각(ms)
+let mySoloFestUntil = 0;     // '방구석 축제' — 나만 2배 종료 시각(ms)
+let myComboSparkUntil = 0;   // '콤보 스파크' — 정답마다 카드 뒤집기 보너스 종료 시각(ms)
+let myGoldenbellArmed = false; // '골든벨' — 다음 정답 ×3 / 오답 -2
+let myJackpotArmed = false;  // '인생 한방' — 다음 정답 +20 / 오답 -10
+let mySnowballArmed = false; // '눈덩이' — 다음 정답에 연속 수만큼 층수 추가
+let myVestUntil = 0;         // '구명조끼' — 20초간 오답 페널티(층수·연속) 무효
+let myShieldUntil = 0;       // '쉴드' — 5초간 모든 방해 공격에 무적 (막힌 공격 아이템은 공격자 쪽에서 그대로 소모됨)
+let randomboxOfferPending = false; // 교사가 뿌린 '랜덤박스' 제안 — 이미 아이템이 있어 교체 여부를 물어보는 중
+let myCloverUntil = 0;       // '네잎클로버' — 30초간 정답마다 50% +1층
+let myAnthemNext = 0;        // '팀 응원가' — 남은 2배 정답 수(팀 전체 각자)
+// 🐾 펫 능력 (아이템전 전용 · shared/pets.js PET_ABILITY) — 한 판 동안 쓴 횟수, 선물로 맡아 둔 아이템
+let petGuardUsed = 0, petStreakUsed = 0, petGiftCount = 0, petSpareItem = null, petSpareSince = 0, petAbText = null;
+function petAb(){ if(!itemsOn() || roundState.raid_mode) return null; const a = pets.ability(itemsMode); return a && !a.sick ? a : null; }
+function petAbIs(k){ const a = petAb(); return a && a.key === k ? a : null; }
+function petLong(ms){ const a = petAbIs('extend'); return a ? Math.round(ms * (1 + a.v / 100)) : ms; }    // ⏳ 시간 늘리기
+function petShort(ms){ const a = petAbIs('shorten'); return a ? Math.round(ms * (1 - a.v / 100)) : ms; }  // 💨 털어내기
+let myMirrorUntil = 0;       // '반사경' — 10초간 첫 견제 반사
+let mySirenUntil = 0;        // '사이렌' — 반사경과 동일(이름만 다름), 10초간 첫 견제 반사
+let myUndoAvailable = false; // '되돌리기' 가능 (방금 오답 직후, 다음 제출 전까지)
+let myUndoStreak = 0;        // 되돌리면 복구할 연속 수
+let myUndoFloorDelta = 0;    // 되돌리면 복구할 층수(골든벨 실패 -2 등)
+let festivalBy = '';         // '축제'를 쓴 학생 이름 (배너 표시용)
+let myImmuneUntil = 0;       // 방해 피격 후 무적 종료 시각(ms)
+let iceTimer = null, fogTimer = null, itemAlertTimer = null;
+let earthquakeTimer = null, beeTimer = null, waterballoonTimer = null;
+let myStealDefenses = [];   // '강탈' 피격 직후 방어 창 목록: { amt, qid, deadline, attackerId, timer } — 짧은 시간에 여러 번 저격당해도 각자 독립적으로 판정되도록 배열로 관리
+let myStealAttackUntil = 0;  // 내가 쏜 '강탈'의 결과를 기다리는 중(공격자 화면 타이머용) 종료 시각(ms)
+let myFogUntil = 0, myIceUntil = 0;   // 안개·얼음 피격 종료 시각(ms) — 배너에 남은 시간 표시용
+let myEarthquakeUntil = 0, myBeeUntil = 0;   // 지진·벌떼 피격 종료 시각(ms)
+let myWaterballoonUntil = 0;   // '물풍선' — 얼음과 동일(이름만 다름) 피격 종료 시각(ms)
+// '얼음'·'물풍선'은 효과가 같은 "제출 불가" 디버프 — 답은 미리 입력할 수 있고 제출만 막는다
+// (겹쳐 맞아도 먼저 끝난 쪽이 나중 것까지 풀어버리지 않도록 별도 플래그 대신 남은 시간으로 판정)
+function isFrozen(){ return serverNow() < myIceUntil || serverNow() < myWaterballoonUntil; }
+// '지뢰' 카드 창이 떠 있는 동안에도 제출 불가 — 카드를 골라야만 문제를 풀 수 있다
+function mineOpen(){ return !el('mineOverlay').classList.contains('hidden'); }
+let lastItemEvents = {};   // 가장 최근에 받은 item_events 전체 — 라운드 준비 전에 도착한 이벤트를 나중에 처리하기 위해 보관
+const seenItemEvents = new Map();   // 처리한 이벤트 key → 이벤트 시각(ms) — 새로고침 뒤 같은 이벤트를 또 처리하지 않도록 저장해 둠
+let minePending = null;    // 지뢰 카드 창이 떠 있는 동안 { attackerId, label } — 새로고침 뒤 다시 띄우기용
+let comboPending = null;   // 콤보 스파크 카드 창이 떠 있는 동안 연속 정답 수 — 새로고침 뒤 다시 띄우기용
+
+const el = (id) => document.getElementById(id);
+
+// 🐝 벌떼: 사방에서 제각각 날아드는 것처럼 피격 때마다 새로 흩뿌린다 (좌→우 한 방향이 아니라 임의의 방향·경로)
+// 240마리를 하나씩 createElement/appendChild 하면 클릭 순간 살짝 버벅이므로,
+// HTML 문자열 하나를 만들어 innerHTML로 한 번에 넣는다 (DOM 변경 1회로 처리해 지연 없앰).
+function spawnBeeSwarm(layer, count, lite){
+  const box = layer.parentElement;   // qbox는 항상 화면에 있어 크기를 정확히 읽을 수 있다
+  const w = (box && box.clientWidth) || 300;
+  const h = (box && box.clientHeight) || 150;
+  const margin = Math.max(30, w * 0.18);
+  const edgePoint = () => {
+    const side = Math.floor(Math.random() * 4);   // 0위 1오른쪽 2아래 3왼쪽 — 어느 방향에서든 들어올 수 있게
+    if(side === 0) return { x: Math.random() * w, y: -margin };
+    if(side === 1) return { x: w + margin, y: Math.random() * h };
+    if(side === 2) return { x: Math.random() * w, y: h + margin };
+    return { x: -margin, y: Math.random() * h };
+  };
+  const insidePoint = () => ({ x: Math.random() * w, y: Math.random() * h });
+  let html = '';
+  for(let i = 0; i < count; i++){
+    const pts = [edgePoint(), insidePoint(), insidePoint(), insidePoint(), edgePoint()];
+    const vars = pts.map((p, idx) => `--x${idx}:${p.x.toFixed(1)}px;--y${idx}:${p.y.toFixed(1)}px;`).join('');
+    const size = (lite ? 1.6 + Math.random() * 1.2 : 1.0 + Math.random() * 0.9).toFixed(2);
+    const dur = (1.5 + Math.random() * 2.3).toFixed(2);
+    const delay = (Math.random() * -4).toFixed(2);
+    html += `<span style="${vars}font-size:${size}rem;animation-duration:${dur}s;animation-delay:${delay}s;">🐝</span>`;
+  }
+  layer.classList.toggle('lite', !!lite);
+  layer.innerHTML = html;
+}
+
+// 📳 지진: 문제 텍스트를 한 글자씩 span으로 쪼갠 뒤 계속 순서를 뒤섞는다 (빈칸 표시는 통째로 한 조각 취급)
+let scrambleTokens = null;
+let scrambleTimer = null;
+function wrapForScramble(box){
+  const tokens = [];
+  Array.from(box.childNodes).forEach(node => {
+    if(node.nodeType === Node.TEXT_NODE){
+      const frag = document.createDocumentFragment();
+      Array.from(node.textContent).forEach(ch => {
+        const span = document.createElement('span');
+        span.className = 'scramble-ch';
+        span.textContent = ch;
+        frag.appendChild(span);
+        tokens.push(span);
+      });
+      box.replaceChild(frag, node);
+    } else {
+      tokens.push(node);
+    }
+  });
+  return tokens;
+}
+function startScramble(){
+  const box = el('qText');
+  // 이미 뒤섞는 중에 또 맞으면(지진 연속 피격) 섞인 상태를 다시 쪼개지 말고 원래 순서 목록을 그대로 유지
+  // — 다시 쪼개면 섞인 순서가 '원래 순서'로 저장돼 지진이 끝나도 문제가 복원되지 않음
+  const alive = scrambleTokens && scrambleTokens.length && scrambleTokens.every(n => n.parentNode === box);
+  if(!alive) scrambleTokens = wrapForScramble(box);
+  clearInterval(scrambleTimer);
+  scrambleTimer = setInterval(() => {
+    if(!scrambleTokens || !scrambleTokens.every(n => n.parentNode === box)){ clearInterval(scrambleTimer); scrambleTimer = null; scrambleTokens = null; return; }
+    const shuffled = scrambleTokens.slice();
+    for(let i = shuffled.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    shuffled.forEach(n => box.appendChild(n));
+  }, 160);
+}
+function stopScramble(){
+  clearInterval(scrambleTimer);
+  scrambleTimer = null;
+  if(scrambleTokens){
+    const box = el('qText');
+    // 문제가 이미 새로 바뀌었으면(옛 조각이 떨어져 나감) 옛 글자를 새 문제에 붙이지 않는다
+    if(scrambleTokens.every(n => n.parentNode === box)) scrambleTokens.forEach(n => box.appendChild(n));   // 원래 순서로 복원
+    scrambleTokens = null;
+  }
+}
+
+el('nameInput').value = playerName;
+
+el('gradeRow').querySelectorAll('button').forEach(btn=>{
+  if(btn.dataset.grade === selectedGrade) btn.classList.add('active');
+  btn.onclick = () => {
+    selectedGrade = btn.dataset.grade;
+    localStorage.setItem(SHARED_GRADE_KEY, selectedGrade);
+    el('gradeRow').querySelectorAll('button').forEach(b=>b.classList.toggle('active', b===btn));
+    el('joinMsg').textContent = '';
+  };
+});
+el('classRow').querySelectorAll('button').forEach(btn=>{
+  if(btn.dataset.class === selectedClass) btn.classList.add('active');
+  btn.onclick = () => {
+    selectedClass = btn.dataset.class;
+    localStorage.setItem(SHARED_CLASS_KEY, selectedClass);
+    el('classRow').querySelectorAll('button').forEach(b=>b.classList.toggle('active', b===btn));
+    el('joinMsg').textContent = '';
+  };
+});
+
+function itemsOn(){ return itemsMode !== 'off'; }
+
+// 아이템 추첨 옵션 — 정답 획득·랜덤박스 재추첨에서 공용.
+// 난타전: 누구나 저격 아이템을 뽑을 수 있고, 인생 한방은 안 나온다(방구석 축제는 하위권에게 그대로 나옴).
+//         저격 대상은 상위 3등(NANTA_TARGET_TOP)이고, 아이템 뽑기 편중(defenseHeavy)도 같은 상위 3명이 받되
+//         맞을 확률(80/15/5)에 비례해 1등이 가장 자주, 3등은 아주 가끔 방어 계열을 받는다(견제 확률 자체는 등수 무관 동일).
+function itemRollOpts(){
+  const nanta = itemsMode === 'nanta';
+  // 라이벌전: 등수와 관계없이 라이벌이 있으면 방해 아이템이 나오고(서로만 공격), 라이벌이 없는 학생(중간 참여)에겐 안 나옴
+  const canAttack = rivalRound()
+    ? (itemsMode !== 'off' && !!(roundState.rivals || {})[playerId])
+    : nanta || (itemsMode === 'spicy' && (roundState.team_mode || !inTopGroup(allPlayers, playerId)));
+  // 2팀전은 팀이 둘뿐이라 "뒤처진 팀만 견제를 몰아 받고 선두 팀은 아예 못 받는" 편중이
+  // 의미가 없다는 사용자 판단으로, 격차/순위에 따른 편중을 끄고 양 팀에 동률로 견제 아이템이 나오게 한다.
+  const twoTeam = roundState.team_mode && (roundState.team_count || 4) === 2;
+  const atkBias = (roundState.team_mode && !twoTeam) ? teamAttackBias(allPlayers, myTeam) : 0;
+  const canComeback = inBottomGroup(allPlayers, playerId);   // 방구석 축제는 난타전에서도 하위권에게 그대로 나옴
+  const canJackpot = !nanta && inLowerHalf(allPlayers, playerId);
+  const jackpotTier = nanta ? 0 : (inBottomGroup(allPlayers, playerId) ? 2 : canJackpot ? 1 : 0);
+  const teamLeader = (roundState.team_mode && !twoTeam) && isTeamLeader(allPlayers, myTeam);
+  const myRank = rankedPlayers(allPlayers).findIndex(p => p.id === playerId) + 1;
+  const defenseHeavy = nanta && myRank >= 1 && myRank <= NANTA_TARGET_TOP ? myRank : 0;   // 개인 랭킹 1~3등, 그 밖은 0
+  return { mode: itemsMode, canAttack, attackBias: atkBias, canComeback, canJackpot, jackpotTier, teamMode: roundState.team_mode, teamLeader, defenseHeavy };
+}
+
+// HUD의 층수 배지 옆에 표시할 실시간 등수 ("N명 중 M등" / 팀전은 "N팀 중 M등")
+// 내가 맞힌 문제 수 (등수 배지 옆에 함께 표시)
+function myCorrectText(){
+  const m = allPlayers.find(p=>p.id===playerId);
+  return m ? ` · ✅ ${m.correct||0}문제` : '';
+}
+function updateRankBadge(){
+  const badge = el('rankBadge');
+  if(!badge) return;
+  if(!allPlayers.length){ badge.textContent = ''; return; }
+  if(roundState.team_mode){
+    if(!myTeam){ badge.textContent = ''; return; }
+    const standings = teamStandings(allPlayers);
+    const idx = standings.findIndex(s=>s.team===myTeam);
+    badge.textContent = idx>=0 ? `${idx+1}등 / ${standings.length}팀 중${myCorrectText()}` : '';
+  } else {
+    const ranked = rankedPlayers(allPlayers);
+    const idx = ranked.findIndex(p=>p.id===playerId);
+    badge.textContent = idx>=0 ? `${idx+1}등 / ${ranked.length}명 중${myCorrectText()}` : '';
+  }
+}
+
+// ── ⚔️ 라이벌 대결 (개인전): 관리자가 게임 시작 때 round.rivals에 { pid: 라이벌 pid }로 짝을 정해 준다 ──
+let rivalLead = null;        // 직전에 본 나와 라이벌의 관계: 1 앞섬 / 0 동점 / -1 뒤짐 (역전 알림용)
+let rivalLeadToken = null;   // rivalLead가 어느 라운드 기준인지
+
+// 이번 라운드가 라이벌전인지 (개인전 + 짝이 배정됨) — 라이벌전에서는 방해 아이템을 라이벌에게만 쓸 수 있다
+function rivalRound(){
+  return !roundState.team_mode && Object.keys(roundState.rivals || {}).length > 0;
+}
+
+// 지금 라운드의 내 라이벌과 나를 찾는다. 라이벌이 없거나(팀전·중간 참여) 나갔으면 null.
+function currentRivalPair(){
+  if(roundState.team_mode) return null;
+  const rid = (roundState.rivals || {})[playerId];
+  if(!rid) return null;
+  const rival = allPlayers.find(p => p.id === rid);
+  const me = allPlayers.find(p => p.id === playerId);
+  if(!rival || !me) return null;
+  return { me, rival };
+}
+
+function updateRivalLine(){
+  const line = el('rivalLine');
+  if(!line) return;
+  const pair = roundState.status === 'running' ? currentRivalPair() : null;
+  if(!pair){ line.classList.add('hidden'); return; }
+  const diff = (pair.me.floor||0) - (pair.rival.floor||0);
+  const lead = Math.sign(diff);
+  line.classList.remove('hidden', 'ahead', 'behind');
+  if(lead > 0) line.classList.add('ahead');
+  if(lead < 0) line.classList.add('behind');
+  line.textContent = `⚔️ 라이벌 ${pair.rival.name || '?'} · ` +
+    (lead > 0 ? `${diff}층 앞섬` : lead < 0 ? `${-diff}층 뒤짐` : '동점');
+
+  // 앞서거니 뒤서거니 할 때만 알림 (라운드 첫 표시·동점으로 바뀔 때는 조용히)
+  if(rivalLeadToken !== roundState.token){ rivalLeadToken = roundState.token; rivalLead = lead; return; }
+  if(lead !== rivalLead && lead !== 0){
+    if(lead > 0 && !roundEnded()) showItemAlert(`⚔️ 라이벌 ${pair.rival.name} 님을 제쳤어요!`);
+    else if(lead < 0 && !roundEnded()) showItemAlert(`⚔️ 라이벌 ${pair.rival.name} 님에게 역전당했어요!`);
+  }
+  rivalLead = lead;
+}
+
+function roundEnded(){
+  return roundState.status === 'ended' || (roundState.end_time != null && serverNow() >= roundState.end_time);
+}
+
+function showView(name){
+  ['joinView','waitingView','playView','endedView'].forEach(v=>{
+    el(v).classList.toggle('hidden', v!==name);
+  });
+}
+
+function genId(){
+  if(crypto.randomUUID) return crypto.randomUUID().replace(/-/g,'').slice(0,12);
+  return (Date.now().toString(16) + Math.random().toString(16).slice(2)).slice(0,12);
+}
+
+function buildBackground(){
+  const layer = el('skyLayer');
+  const frag = document.createDocumentFragment();
+  for(let i=0;i<25;i++){
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = (Math.random()*100)+'%';
+    s.style.top = (Math.random()*45)+'%';
+    s.style.animationDelay = (Math.random()*3.4)+'s';
+    frag.appendChild(s);
+  }
+  for(let i=0;i<4;i++){
+    const c = document.createElement('div');
+    c.className = 'cloud';
+    const size = 50 + Math.random()*70;
+    c.style.width = size+'px';
+    c.style.height = (size*0.45)+'px';
+    c.style.top = (8 + Math.random()*30)+'%';
+    c.style.animationDuration = (35 + Math.random()*30)+'s';
+    c.style.animationDelay = (-Math.random()*35)+'s';
+    frag.appendChild(c);
+  }
+  layer.appendChild(frag);
+}
+buildBackground();
+
+function popFloorBadge(){
+  const badge = document.querySelector('.floor-badge');
+  badge.classList.remove('pop'); void badge.offsetWidth; badge.classList.add('pop');
+}
+
+function renderQuestion(q){
+  clearItemAlert();
+  submitBusy = false;   // 새 문제(또는 문제 없음)가 나오면 다시 제출 가능
+  if(!q){
+    el('qText').textContent = '출제할 문제가 없습니다. 선생님께 문의하세요.';
+    el('unitTag').textContent = '';
+    return;
+  }
+  el('unitTag').textContent = (q.chapter ? q.chapter + ' · ' : '') + q.unit + (q.page ? ' · ' + q.page : '');
+  bindPendingStealDefenses(q.id);   // 문제를 기다리는 사이 맞은 강탈은 이 문제를 맞혀야 방어됨
+  stopScramble();   // 이전 문제의 뒤섞기 상태를 먼저 정리
+  el('qText').innerHTML = q.text.replace(/____/g, '<span class="blank-mark"></span>');
+  if(el('qbox').classList.contains('shaking')) startScramble();   // 지진 피격 중 새 문제가 나와도 계속 뒤섞이게 재적용
+  el('answerInput').value = '';
+  // '얼음'·'물풍선' 피격 중이면 새 문제가 나와도 입력을 풀어주면 안 됨 — 재도전 큐·리롤 등 여러 경로가
+  // 여기로 모이므로 각 호출부가 아니라 이 함수 자체에서 상태를 지켜야 빠짐없이 막힘
+  // 얼음·물풍선 중에도 입력은 되고, 제출 버튼만 막아 둔다
+  el('answerInput').disabled = false;
+  el('submitBtn').disabled = isFrozen() || mineOpen();
+  el('answerInput').focus();
+}
+
+function currentPool(){
+  if(roundState.qids && roundState.qids.length>0){
+    return roundState.qids.filter(qid=>questionsObj[qid]).map(qid=>[qid, questionsObj[qid]]);
+  }
+  const entries = Object.entries(questionsObj);
+  if(!roundState.units || roundState.units.length===0) return entries;
+  const unitSet = new Set(roundState.units);
+  return entries.filter(([,q])=> unitSet.has(q.unit));
+}
+
+function assignNextQuestion(){
+  const pool = currentPool();
+  if(pool.length===0){
+    currentQid = null; currentQuestion = null; currentStartedAt = null;
+    renderQuestion(null);
+    return;
+  }
+
+  // 오답 복습: 다시 낼 때가 된 문제가 있으면 그 문제를 먼저 출제한다
+  retryList.forEach(r=>r.wait--);
+  const dueIdx = retryList.findIndex(r=> r.wait<=0 && questionsObj[r.qid] && r.qid!==lastQid);
+  if(dueIdx !== -1){
+    const [due] = retryList.splice(dueIdx, 1);
+    currentQid = due.qid;
+    currentQuestion = questionsObj[due.qid];
+    currentStartedAt = serverNow();
+    currentIsRetry = true;
+    lastQid = due.qid;
+    renderQuestion({ id: due.qid, text: currentQuestion.question, unit: currentQuestion.unit, chapter: currentQuestion.chapter, page: currentQuestion.page });
+    el('unitTag').textContent = '🔁 복습 · ' + (currentQuestion.chapter ? currentQuestion.chapter + ' · ' : '') + currentQuestion.unit + (currentQuestion.page ? ' · ' + currentQuestion.page : '');
+    return;
+  }
+  currentIsRetry = false;
+
+  if(queue.length===0){
+    if(roundState.order === 'sequential'){
+      queue = pool.map(([qid])=>qid);
+    } else {
+      queue = roundState.weight === 'recent'
+        ? weightedQueue(pool, recencyWeightFn(pool.map(([,q])=>q)))
+        : shuffle(pool.map(([qid])=>qid));
+      if(queue.length>1 && queue[0]===lastQid){
+        [queue[0],queue[1]] = [queue[1],queue[0]];
+      }
+    }
+  }
+  const qid = queue.shift();
+  currentQid = qid;
+  currentQuestion = questionsObj[qid];
+  currentStartedAt = serverNow();
+  lastQid = qid;
+  renderQuestion({ id: qid, text: currentQuestion.question, unit: currentQuestion.unit, chapter: currentQuestion.chapter, page: currentQuestion.page });
+}
+
+let AVATAR_IDLE = '🧗'; // 입장 시 배정받는 개인 캐릭터로 바뀜
+const AVATAR_HAPPY = '🙌';
+const AVATAR_SAD = '😢';
+
+function playCharacterReaction(correct){
+  const av = el('avatarChar');
+  av.classList.remove('happy','sad');
+  void av.offsetWidth; // 애니메이션 재시작을 위해 리플로우 강제
+  if(pets.hasPet()){ pets.react(correct); return; }   // 🐾 펫이 있으면 펫이 뛰거나 시무룩해진다
+  av.textContent = correct ? AVATAR_HAPPY : AVATAR_SAD;
+  av.classList.add(correct ? 'happy' : 'sad');
+  setTimeout(()=>{
+    av.textContent = AVATAR_IDLE;
+    av.classList.remove('happy','sad');
+  }, correct ? 750 : 950);
+}
+
+// 오답 시: 문제의 빈칸을 정답으로 채우고 붉게 표시 (다음 문제로 넘어가면 renderQuestion이 초기화)
+function fillBlanksWithAnswer(correctAnswer){
+  el('qText').querySelectorAll('.blank-mark').forEach(bm=>{
+    bm.textContent = correctAnswer;
+    bm.classList.add('filled');
+  });
+}
+
+let feedbackTimer = null;
+function flashFeedback(correct, correctAnswer, gain, bonusApplied, wasRetry){
+  const f = el('feedback');
+  f.classList.add('show');
+  if(correct){
+    f.classList.remove('wrong'); f.classList.add('correct');
+    const base = bonusApplied ? `정답! 🔥 2배 찬스로 +${gain}${unitLabel()}!` : `정답! +${gain}${unitLabel()} ${gainVerb()} 🎉`;
+    f.textContent = wasRetry ? `🔁 복습 문제 정답! ${base}` : base;
+  } else {
+    f.classList.remove('correct'); f.classList.add('wrong');
+    f.textContent = `아쉬워요! 곧 다시 나옵니다`;
+    fillBlanksWithAnswer(correctAnswer);
+  }
+  clearTimeout(feedbackTimer);
+  feedbackTimer = setTimeout(()=>{ f.classList.remove('show'); }, correct ? 400 : 2000);
+}
+
+// 네트워크 오류로 제출이 실패하면 입력창이 잠긴 채 멈추지 않도록 복구해 준다
+async function submitAnswer(){
+  try{
+    await submitAnswerCore();
+  }catch(err){
+    console.warn('submitAnswer', err);
+    submitBusy = false;
+    if(!roundEnded()){ el('answerInput').disabled = false; el('submitBtn').disabled = isFrozen() || mineOpen(); }
+    showItemAlert('⚠️ 답이 전송되지 않았어요. 다시 제출해 주세요');
+  }
+}
+async function submitAnswerCore(){
+  if(roundEnded()) return; // 라운드가 끝난 뒤에는 제출 불가
+  if(isFrozen()) return; // '얼음'·'물풍선' 피격 중 (입력은 되지만 제출은 막힘)
+  if(mineOpen()){ showItemAlert('💣 지뢰 카드를 먼저 골라야 답을 낼 수 있어요'); return; }
+  if(submitBusy) return;   // 이미 이 문제에 답을 냈음 (다음 문제 대기 중)
+  const raidBlock = raidBlockInfo();
+  if(raidBlock){ showItemAlert(raidBlock.icon + ' ' + raidBlock.text + ' ' + raidBlock.sub); return; }
+  const text = el('answerInput').value.trim();
+  if(!text || !currentQid || !currentQuestion) return;
+  submitBusy = true;
+  el('submitBtn').disabled = true;
+  el('answerInput').disabled = true;
+
+  const q = currentQuestion;
+  const answeredQid = currentQid;
+  const wasRetry = currentIsRetry;
+  const elapsed = (serverNow() - currentStartedAt) / 1000;
+  const correct = isCorrect(text, q.answers);
+  if(!DUEL_ID) titles.recordAnswer(answeredQid, correct);   // 대결은 칭호 기록에 반영하지 않는다
+  pets.recordAnswer(correct);   // 🐾 코인 +1 · 펫 경험치 (대결에서도 정답마다 적립)   // 🐾 코인 +1 · 펫 경험치
+  if(raidOn()) push(roomRef(ROOM, 'raid_hits'), { pid: playerId, ok: correct, sec: Math.round(elapsed * 10) / 10, at: serverNow() }).catch(()=>{});   // 보스 레이드: 전광판의 보스에게 공격/반격
+  myUndoAvailable = false;   // 새 답을 제출하면 직전 오답 '되돌리기' 기회는 사라짐
+
+  const uName = q.unit || '(기타)';
+  const uStat = unitStats[uName] || (unitStats[uName] = { c:0, w:0 });
+  uStat[correct ? 'c' : 'w'] += 1;
+  const qStat = qStats[answeredQid] || (qStats[answeredQid] = { c:0, w:0 });
+  qStat[correct ? 'c' : 'w'] += 1;
+  if(correct){
+    qStat.last = serverNow();       // 마지막으로 맞힌 시각 — 혼자 연습 '복습 추천'에서 오래된 문제를 다시 띄우는 데 씀
+    wrongMap.delete(answeredQid);   // 끝까지 못 맞힌 문제만 혼자 연습 '복습 추천'에 넘기도록, 맞히면 제거
+  }else{
+    wrongMap.set(answeredQid, { qid: answeredQid, unit: uName, qtext: q.question, answer: q.answers[0], ts: serverNow(), src: 'class' });
+  }
+
+  // 강탈 방어 판정은 정답일 때만 유효하므로 여기서(=제출한 바로 이 순간, 아래 await 전에) 확정해야 한다.
+  // 뒤이은 await(네트워크 왕복) 도중 실제 시간이 흘러 마감을 넘기거나, 독립적으로 돌고 있는 실패
+  // 타이머가 먼저 발동해버려서 "시간 안에 맞혔는데도 방어 실패"로 잘못 뜨는 문제를 막기 위함.
+  let dueDefenses = [];
+  if(correct){
+    dueDefenses = myStealDefenses.filter(d => answeredQid === d.qid && serverNow() <= d.deadline);
+    if(dueDefenses.length){
+      dueDefenses.forEach(d => clearTimeout(d.timer));
+      myStealDefenses = myStealDefenses.filter(d => !dueDefenses.includes(d));
+      syncStealActive();
+    }
+  }
+
+  const pRef = roomRef(ROOM, 'players', playerId);
+  const snap = await get(pRef);
+  const existed = snap.exists();
+  const p = snap.val() || { name: playerName, floor:0, correct:0, wrong:0, streak:0, bestStreak:0 };
+  const floorBefore = p.floor || 0;   // 층수는 아래에서 '변화량'만 트랜잭션으로 반영 (그 사이 맞은 공격·보너스가 덮어써지지 않게)
+  let gain = 0;
+  let bonusApplied = false;
+  let comboSparkStreak = null;   // '콤보 스파크' 발동 시 카드 뒤집기용 연속 정답 수 (답 처리 뒤 별도 진행)
+
+  if(correct){
+    gain = computeGain(elapsed);
+    { const pq = petAbIs('quick');   // 🐾 펫 '순발력': +3층이 되는 시간(5초)을 늘려 준다
+      if(pq && gain < 3 && elapsed <= 5 + pq.v){ gain = 3; showItemAlert(`🐾 ${pq.petName}의 순발력! ${Math.round(elapsed)}초에 맞혀도 +3${unitLabel()}`); } }
+    if(mySnailNext > 0){
+      // '느림보' 피격: 2배 찬스·축제·부스터·골든벨 등 어떤 효과와 겹쳐도 무조건 +1층 고정.
+      // 부스터·응원가 횟수와 골든벨·인생 한방·눈덩이는 소모하지 않고 다음 정답으로 넘긴다.
+      gain = 1; mySnailNext--;
+      showItemAlert(mySnailNext > 0 ? `🐌 느림보 때문에 +1${unitLabel()}만! (${mySnailNext}번 남음)` : `🐌 느림보 때문에 +1${unitLabel()}만! (이제 풀렸어요)`);
+    } else {
+      const bonus = activeBonus(roundState, serverNow());
+      if(bonus){ gain *= bonus.mult; bonusApplied = true; }
+      // ── 아이템 효과 ──
+      if(serverNow() < festivalUntil) gain *= 2;                // '축제'
+      if(serverNow() < mySoloFestUntil) gain *= 2;              // '방구석 축제' (나만 2배)
+      if(myAnthemNext > 0){ gain *= 2; myAnthemNext--; }        // '팀 응원가'
+      if(myBoost > 0){ gain *= 2; myBoost--; }                  // '부스터'
+      if(myGoldenbellArmed){ gain *= 3; myGoldenbellArmed = false; showItemAlert(`🎯 골든벨 성공! ×3 → +${gain}${unitLabel()}!`); } // '골든벨'
+      if(serverNow() < myCloverUntil && Math.random() < 0.5){ gain += 1; showItemAlert(`🍀 행운! +1${unitLabel()} 더!`); } // '네잎클로버'
+      { const pa = petAbIs('lucky'); if(pa && Math.random() < pa.v / 100){ gain += 1; showItemAlert(`🐾 ${pa.petName}의 행운! +1${unitLabel()} 더!`); } }   // 🐾 펫 '행운'
+      if(serverNow() < myComboSparkUntil){ comboSparkStreak = p.streak || 0; }   // '콤보 스파크' — 카드 뒤집기는 답 처리 후 진행
+      if(mySnowballArmed){ const streakNow = p.streak || 0; const add = Math.min(ITEM_FX_MS.snowballCap, Math.max(1, streakNow)); gain += add; mySnowballArmed = false; showItemAlert(`🌀 눈덩이! 연속 ${streakNow} → +${add}${unitLabel()} 추가!`); } // '눈덩이' (최대 ITEM_FX_MS.snowballCap층)
+      if(myJackpotArmed){ gain = 20; myJackpotArmed = false; showItemAlert(`🎲 인생 한방 대성공! +20${unitLabel()} 🎉`); } // '인생 한방' (다른 배수 무시, 고정 +20)
+    }
+    p.floor = (p.floor||0) + gain;
+    // 이 문제가 나오는 동안 저격을 여러 번 당했을 수 있으므로(주로 난타전) 해당되는 방어 건을 모두 처리
+    // (dueDefenses는 위에서 await 전에 이미 확정·타이머 취소까지 끝낸 목록)
+    if(dueDefenses.length){
+      const reduced = ITEM_FX_MS.stealDefenseAmt;
+      dueDefenses.forEach(d=>{
+        p.floor = Math.max(0, p.floor - reduced);
+        notifyStealResult(d.attackerId, 'defended', reduced);
+      });
+      showItemAlert(dueDefenses.length > 1
+        ? `🛡️✨ 방어 성공! ${dueDefenses.length}번 저격당했지만 -${reduced*dueDefenses.length}${unitLabel()}만 당했어요`
+        : `🛡️✨ 방어 성공! -${reduced}${unitLabel()}만 당했어요`);
+    }
+    p.correct = (p.correct||0) + 1;
+    p.streak = (p.streak||0) + 1;
+    p.bestStreak = Math.max(p.bestStreak||0, p.streak);
+    retryMiss[answeredQid] = 0;
+    // 아이템 1개 획득 (보유 중이 아닐 때, 아이템전 켜짐) — 난타전: 정답마다 / 매운맛: 3연속마다
+    if(itemsOn() && !heldItem && p.streak > 0 && (itemsMode === 'nanta' || p.streak % 3 === 0)){
+      heldItem = rollItem(itemRollOpts());
+    }
+    // 🐾 펫 '선물': 정답 N개마다 아이템 하나 더 — 들고 있는 게 있으면 맡아 두었다가 지금 아이템을 쓰면 준다
+    { const pa = petAbIs('gift');
+      if(pa && (++petGiftCount) % pa.v === 0){
+        const g = rollItem(itemRollOpts());
+        if(g){
+          const got = !heldItem;
+          if(got) heldItem = g; else petSpareItem = g;
+          showItemAlert(`🐾 ${pa.petName}의 선물! ${ITEMS[g].emoji} ${ITEMS[g].name}${got ? '' : ' (지금 아이템을 쓰면 받아요)'}`);
+        }
+      } }
+  } else {
+    p.wrong = (p.wrong||0) + 1;
+    let undoFloorDelta = 0;
+    const vested = serverNow() < myVestUntil;   // '구명조끼' 발동 중
+    if(mySnowballArmed){ mySnowballArmed = false; showItemAlert('🌀 눈덩이가 녹았어요…'); }
+    if(vested){
+      myGoldenbellArmed = false; myJackpotArmed = false;
+      showItemAlert('🛟 구명조끼! 틀려도 층수·연속 그대로');
+    } else {
+      if(myGoldenbellArmed){
+        myGoldenbellArmed = false;
+        const beforeF = p.floor||0;
+        p.floor = Math.max(0, beforeF - 2);
+        undoFloorDelta = beforeF - p.floor;
+        showItemAlert(`🎯 골든벨 실패… -${undoFloorDelta || 2}${unitLabel()}`);
+      }
+      if(myJackpotArmed){
+        myJackpotArmed = false;
+        const beforeF = p.floor||0;
+        p.floor = Math.max(0, beforeF - 10);
+        undoFloorDelta += beforeF - p.floor;
+        showItemAlert(`🎲 인생 한방 실패… -${beforeF - p.floor || 10}${unitLabel()}`);
+      }
+    }
+    // '되돌리기'용 백업 (오답 전 연속 수 + 이번에 깎인 층수)
+    myUndoAvailable = true;
+    myUndoStreak = p.streak || 0;
+    myUndoFloorDelta = undoFloorDelta;
+    const petSt = petAbIs('streak');
+    if(myShield){ myShield = false; showItemAlert('🛡️ 콤보 방패로 연속을 지켰어요!'); }
+    else if(!vested && petSt && (p.streak || 0) >= 1 && petStreakUsed < petSt.v){   // 🐾 펫 '연속 지키기' (1연속 이상이면 사용 — 연속이 0이면 지킬 게 없으니 아끼기)
+      petStreakUsed++;
+      showItemAlert(`🐾 ${petSt.petName} 덕분에 ${p.streak}연속을 지켰어요! (남은 ${petSt.v - petStreakUsed}번)`);
+    }
+    else if(!vested) p.streak = 0;
+    // 틀린 문제는 잠시 후 다시 출제. 틀릴수록 간격을 늘리고 RETRY_TRIES번까지만 강제로 다시 낸다
+    const misses = (retryMiss[answeredQid] = (retryMiss[answeredQid]||0) + 1);
+    if(misses < RETRY_TRIES && !retryList.some(r=>r.qid===answeredQid)){
+      retryList.push({ qid: answeredQid, wait: RETRY_GAP + Math.min(6, (misses-1)*2) });
+      if(retryList.length > RETRY_MAX) retryList.shift();
+    }
+  }
+
+  // 관리자가 "전체 초기화"를 눌러 내 기록이 삭제된 뒤에도(새로고침 없이) 계속 제출할 수 있도록,
+  // 노드가 사라졌으면 이름을 다시 포함해서 씀 (보안 규칙이 name 필드를 요구함)
+  const payload = {
+    correct: p.correct, wrong: p.wrong,
+    streak: p.streak, bestStreak: p.bestStreak, lastActive: serverNow()
+  };
+  if(!existed){ payload.name = playerName; payload.cls = classKey(); payload.avatar = AVATAR_IDLE; payload.floor = 0; }
+  if(itemsOn()) payload.item = heldItem || null;
+
+  // 정답 배너·층수·캐릭터 반응은 서버 응답을 기다리지 않고 바로 보여 준다.
+  // (예전엔 저장·층수 트랜잭션 두 번의 서버 왕복이 끝나야 배너가 떠서, 교실 와이파이가 느리면 1~2초씩 늦었다)
+  // 층수 숫자는 우선 계산값으로 보여 주고, 실제 값은 저장 뒤 내 노드 구독(listenMyNode)이 맞춰 준다.
+  commitAnswer(pRef, payload, (p.floor || 0) - floorBefore);
+
+  el('floorVal').textContent = p.floor;
+  el('streakVal').textContent = p.streak >= 2 ? `🔥 ${p.streak}연속 정답!` : '';
+  if(p.floor > lastFloor) popFloorBadge();
+  lastFloor = p.floor;
+  if(!DUEL_ID && (p.streak||0) >= 20) titles.unlockHidden('flawless');   // 숨은 칭호 '무결점' (20연속 정답)
+  flashFeedback(correct, q.answers[0], gain, bonusApplied, wasRetry);
+  playCharacterReaction(correct);
+  renderItemBar();
+
+  const proceedToNext = () => {
+    setTimeout(()=>{
+      assignNextQuestion();   // 입력창 재활성화는 renderQuestion()이 isFrozen() 여부를 보고 알아서 처리
+    }, correct ? 400 : 1500);
+  };
+  if(comboSparkStreak !== null) openComboSparkPicker(comboSparkStreak, proceedToNext);
+  else proceedToNext();
+}
+
+// 답 처리 결과를 서버에 저장 — 화면은 이미 바뀐 뒤라 기다리지 않는다.
+// update()·트랜잭션은 부르는 즉시 로컬 캐시에 반영되므로 다음 문제의 get(pRef)도 이 결과를 본다.
+// 연결이 잠깐 끊겨도 Firebase가 쓰기를 모아 두었다가 다시 연결되면 순서대로 보낸다.
+async function commitAnswer(pRef, payload, floorDelta){
+  try{
+    await update(pRef, payload);
+    // 제출 처리 중(get~update 사이)에 바나나·강탈 등으로 층수가 바뀌었을 수 있어, 읽어둔 층수로 덮어쓰지 않고 변화량만 더한다
+    await addFloor(floorDelta);
+  }catch(err){
+    console.warn('commitAnswer', err);
+    showItemAlert('⚠️ 방금 답이 저장되지 않았어요. 인터넷 연결을 확인해 주세요');
+  }
+}
+
+el('submitBtn').onclick = submitAnswer;
+el('answerInput').addEventListener('keydown', e=>{ if(e.key==='Enter') submitAnswer(); });
+
+// Ctrl 키로 아이템 사용, Esc 키로 아이템 버리기 — 노트북에서 답 입력하며 마우스로 버튼 누르기 번거로운 것 보완
+document.addEventListener('keydown', e=>{
+  if(e.repeat) return;
+  if(el('playView').classList.contains('hidden')) return;   // 게임 화면이 아닐 때(종료·대기 화면)는 단축키 무시
+  if(chatPanelOpen){ if(e.key === 'Escape') closeChatPanel(); return; }   // 쪽지창이 열려 있으면 Ctrl·Esc가 아이템을 쓰거나 버리지 않게 (Esc는 창만 닫음)
+  if(e.key === 'Control'){
+    const btn = el('useItemBtn');
+    if(btn && !btn.disabled) btn.click();
+  } else if(e.key === 'Escape'){
+    const btn = el('discardItemBtn');
+    if(btn && !btn.disabled) btn.click();
+  }
+});
+
+// 지뢰 카드가 떠 있을 때는 숫자키 1·2·3으로도 고를 수 있게
+document.addEventListener('keydown', e=>{
+  if(el('mineOverlay').classList.contains('hidden')) return;
+  if(chatPanelOpen) return;
+  const idx = { '1': 0, '2': 1, '3': 2 }[e.key];
+  if(idx === undefined) return;
+  e.preventDefault();   // 카드 고르는 숫자가 답 입력칸에 찍히지 않게
+  const btn = el('mineCards').querySelectorAll('.combo-card')[idx];
+  if(btn) btn.click();
+});
+
+// 라운드 종료 시 이번 라운드의 단원별/문제별 정답·오답을 class_log에 남긴다.
+// solo_log(혼자 연습)와 같은 구조로 남겨 관리자 화면의 "문제별 오답률 분석"에서 함께 집계된다.
+// 라운드마다 players 노드가 초기화되므로, 이렇게 별도 로그로 남겨야 수업 게임 기록이 누적된다.
+async function syncClassLog(me){
+  if(DUEL_ID) return;   // 대결은 수업 기록에 남기지 않는다
+  if(classLogWritten) return;
+  if((me.correct||0) + (me.wrong||0) === 0) return; // 한 문제도 안 푼 학생은 기록하지 않음
+  classLogWritten = true;
+  try{
+    await push(roomRef(ROOM, 'class_log'), {
+      name: playerName,
+      cls: classKey(),
+      ts: serverNow(),
+      team_mode: !!roundState.team_mode,
+      units: (roundState.units && roundState.units.length) ? roundState.units : 'all',
+      duration_sec: roundState.duration_sec || null,
+      floor: me.floor||0,
+      correct: me.correct||0,
+      wrong: me.wrong||0,
+      unit_stats: Object.entries(unitStats).map(([u,x]) => ({ u, c: x.c, w: x.w })),
+      q_stats: Object.entries(qStats).map(([qid,x]) => ({ qid, c: x.c, w: x.w, last: x.last||null })),
+      wrong_items: [...wrongMap.values()].slice(-30)
+    });
+  }catch(_e){ /* 기록 실패해도 게임에는 지장 없음 */ }
+}
+
+// ── ⚔️ 1:1 대결 ──
+// 대결 중인 학생도 관리자 '온라인 연습 학생'에 뜨도록 접속 표시(duel:true)를 남긴다. 라운드가 끝나면 지운다.
+let duelPresRef = null, duelPresTimer = null;
+function startDuelPresence(){
+  if(!DUEL_ID || duelPresRef) return;
+  const cls = classKey();
+  if(!cls || !playerName) return;
+  const pRef = duelPresRef = presenceRef(BASE_ROOM, cls, playerName);
+  const since = Date.now();
+  const put = () => {
+    if(roundEnded()){ stopDuelPresence(); return; }
+    set(pRef, { since, beat: Date.now(), duel: true }).catch(()=>{});
+  };
+  onValue(ref(db, '.info/connected'), (snap) => { if(snap.val() === true && duelPresRef === pRef){ onDisconnect(pRef).remove(); put(); } });
+  duelPresTimer = setInterval(put, 20000);
+  window.addEventListener('pagehide', stopDuelPresence);
+}
+function stopDuelPresence(){
+  if(duelPresTimer){ clearInterval(duelPresTimer); duelPresTimer = null; }
+  if(duelPresRef){ const r = duelPresRef; duelPresRef = null; onDisconnect(r).cancel().catch(()=>{}); set(r, null).catch(()=>{}); }
+}
+// 상대가 나가면(연결이 5초 넘게 끊겼거나 명단에서 사라짐) 남은 사람의 대결도 바로 끝낸다 — 끝난 화면에는 '대결 중단'이 뜬다.
+let duelBothSeen = false, duelAborting = false, duelAbortShown = false;
+const duelPageAt = Date.now();
+// 대결이 중단되면 화면 대신 안내 창을 띄우고, 확인을 누르면 혼자 연습 처음 화면으로 보낸다.
+function showDuelAbort(msg){
+  if(duelAbortShown) return;
+  duelAbortShown = true;
+  stopDuelPresence();
+  el('duelAbortMsg').textContent = msg;
+  el('duelAbortOverlay').classList.remove('hidden');
+}
+function checkDuelAbandoned(){
+  if(!DUEL_ID || duelAborting || duelAbortShown) return;
+  const a = allPlayers.find(p => p.id === 'A'), b = allPlayers.find(p => p.id === 'B');
+  if(a && b) duelBothSeen = true;
+  // 시작 전: 상대가 1분 넘게 들어오지 않으면 취소
+  if(roundState.status === 'idle'){
+    if(!duelBothSeen && Date.now() - duelPageAt > 60000) showDuelAbort('상대방이 들어오지 않아 대결이 취소되었어요.');
+    return;
+  }
+  if(roundState.status !== 'running' || roundEnded()) return;
+  if(!duelBothSeen) return;
+  const opp = DUEL_ROLE === 'A' ? b : a;
+  const gone = !opp || opp.quit || (opp.offlineAt && serverNow() - opp.offlineAt > 5000);   // '대결 중단하기'를 누른 경우(quit)는 기다리지 않고 바로
+  if(!gone) return;
+  duelAborting = true;
+  showDuelAbort('상대방이 먼저 나가서 부전승이에요! 🎉\n이번 대결은 승리로 기록돼요.');
+  const me = allPlayers.find(p => p.id === playerId);
+  if(me){   // 먼저 나간 쪽이 패, 남은 쪽이 승 — 불리해서 일방적으로 나가는 걸 막는다
+    recordDuelResult(me, null, 'w');
+    logDuelAsPractice(me, opp, true, 'w');
+  }
+  runTransaction(roomRef(ROOM, 'round'), (cur) => {
+    if(cur === null) return cur;
+    if(cur.status !== 'running') return undefined;
+    return { ...cur, status: 'ended', end_time: Math.min(cur.end_time || Infinity, serverNow()) };
+  }).catch(()=>{});
+}
+// 상대가 라운드 도중에 나갔는지 (연결이 끊긴 시각이 종료보다 1초 넘게 앞서면 중단으로 본다)
+function rivalLeftEarly(rival){
+  return !!(rival && (rival.quit || (rival.offlineAt && roundState.end_time && rival.offlineAt < roundState.end_time - 1000)));
+}
+// 두 사람(A·B)이 모두 들어오면 둘 중 먼저 본 쪽이 라운드를 시작한다 (트랜잭션이라 한 번만 시작됨).
+// 라운드 설정(문제·시간·아이템 모드·라이벌 짝)은 solo.html이 대결 시작 때 미리 써 둔다.
+let duelStarting = false;
+function tryStartDuel(){
+  if(!DUEL_ID || duelStarting || roundState.status !== 'idle') return;
+  const a = allPlayers.find(p => p.id === 'A'), b = allPlayers.find(p => p.id === 'B');
+  if(!a || !b || a.offlineAt || b.offlineAt) return;
+  duelStarting = true;
+  runTransaction(roomRef(ROOM, 'round'), (cur) => {
+    if(cur === null) return cur;
+    if(cur.status !== 'idle' || !cur.duration_sec) return undefined;
+    const now = serverNow();
+    return { ...cur, status: 'running', token: now, end_time: now + cur.duration_sec * 1000 };
+  }).catch(()=>{}).finally(()=>{ duelStarting = false; });
+}
+// 승·무·패는 대결 전용 기록(duelStats)에만 남기고 칭호·코인에는 반영하지 않는다. 같은 판은 한 번만 센다.
+// 대결 도중에 화면을 닫거나 나가면 지금까지의 기록을 '대결 중단'으로 남긴다 (종료 화면이 뜨기 전에 나간 경우)
+window.addEventListener('pagehide', () => {
+  if(!DUEL_ID || roundState.status !== 'running' || roundEnded()) return;
+  const me = allPlayers.find(p => p.id === playerId);
+  if(me) duelForfeit(me);
+});
+// 대결 도중에 먼저 나가면 패배 처리 (승패는 대결 전용 기록에만 남는다)
+function duelForfeit(me){
+  const opp = allPlayers.find(p => p.id === (DUEL_ROLE === 'A' ? 'B' : 'A'));
+  return Promise.all([recordDuelResult(me, null, 'l'), logDuelAsPractice(me, opp, true, 'l')]);
+}
+async function recordDuelResult(me, rival, forced){
+  if(!rival && !forced) return;
+  const key = 'rg_fb_duel_counted_' + DUEL_ID;
+  try{ if(localStorage.getItem(key)) return; localStorage.setItem(key, '1'); }catch(_e){}
+  const mf = me.floor||0, rf = rival ? (rival.floor||0) : 0;
+  const k = forced || (mf > rf ? 'w' : mf < rf ? 'l' : 'd');
+  try{
+    await runTransaction(ref(db, 'duelStats/' + classKey() + '/' + playerName), (cur) => {
+      const c = cur || { w: 0, l: 0, d: 0 };
+      c[k] = (c[k] || 0) + 1;
+      return c;
+    });
+  }catch(_e){}
+}
+// 대결도 연습이므로 관리자 '연습 현황'(solo_log)에 한 줄로 남긴다 — 층수 칸에는 '⚔️ 대결 승/패/무'가 뜨고, 정답/오답·단원·문제별 기록은 일반 연습과 같이 합산된다.
+async function logDuelAsPractice(me, rival, aborted, forced){
+  if((me.correct||0) + (me.wrong||0) === 0) return;
+  const key = 'rg_fb_duel_logged_' + DUEL_ID;
+  try{ if(localStorage.getItem(key)) return; localStorage.setItem(key, '1'); }catch(_e){}
+  const mf = me.floor||0, rf = rival ? (rival.floor||0) : 0;
+  const dur = roundState.duration_sec || null;
+  const endTs = aborted ? serverNow() : (roundState.end_time || serverNow());   // 도중에 나간 경우는 나간 시각
+  try{
+    await push(roomRef(BASE_ROOM, 'solo_log'), {
+      name: playerName, cls: classKey(), ts: endTs,
+      started_ts: dur ? (roundState.end_time || endTs) - dur * 1000 : null, end_ts: endTs, end_fix: true, ended: true,
+      duration_sec: dur, order: 'random', weight: 'even',
+      units: (roundState.units && roundState.units.length) ? roundState.units : 'all',
+      floor: mf, correct: me.correct||0, wrong: me.wrong||0, hints: 0,
+      unit_stats: Object.entries(unitStats).map(([u,x]) => ({ u, c: x.c, w: x.w })),
+      q_stats: Object.entries(qStats).map(([qid,x]) => ({ qid, c: x.c, w: x.w, last: x.last||null })),
+      wrong_items: [...wrongMap.values()].slice(-30),
+      mode: 'duel',
+      duel_result: forced || (rival ? (mf > rf ? 'w' : mf < rf ? 'l' : 'd') : null),
+      duel_opp: rival ? (rival.name || null) : null,
+      duel_items: roundState.items_mode || 'off',
+      duel_my_floor: mf, duel_opp_floor: rival ? rf : null,
+      duel_opp_correct: rival ? (rival.correct||0) : null, duel_opp_wrong: rival ? (rival.wrong||0) : null
+    });
+  }catch(_e){ /* 기록 실패해도 게임에는 지장 없음 */ }
+}
+document.addEventListener('click', (e)=>{
+  if(DUEL_ID && e.target && (e.target.id === 'duelBackWait' || e.target.id === 'duelBackEnd' || e.target.id === 'duelAbortOk')) location.href = 'solo.html';
+  if(DUEL_ID && e.target && e.target.id === 'duelQuitBtn'){
+    // 화면을 떠나면 pagehide에서 지금까지의 기록이 '대결 중단'으로 남고, 상대 화면에는 중단 안내 창이 뜬다
+    if(confirm('대결을 중단할까요?\n먼저 나가면 패배로 기록되고, 상대는 승리해요.')) {
+      // 먼저 '중단했어요' 표시를 남겨 상대 화면에 바로 안내 창이 뜨게 한 뒤 이동 (응답이 늦어도 1.5초 뒤엔 이동)
+      const go = () => { location.href = 'solo.html'; };
+      setTimeout(go, 1500);
+      const me = allPlayers.find(p => p.id === playerId);
+      Promise.all([
+        update(roomRef(ROOM, 'players', playerId), { quit: true }).catch(()=>{}),
+        me ? duelForfeit(me).catch(()=>{}) : null
+      ]).finally(go);
+    }
+  }
+});
+
+async function showEndedView(){
+  const snap = await get(roomRef(ROOM, 'players'));
+  const players = Object.entries(snap.val()||{}).map(([id,p])=>({id, ...p}));
+  const me = players.find(p=>p.id===playerId) || { floor:0, correct:0, wrong:0 };
+  syncClassLog(me);
+
+  el('finalFloor').textContent = me.floor||0;
+  const total = (me.correct||0)+(me.wrong||0);
+  const acc = total ? Math.round(100*(me.correct||0)/total) : null;
+  el('finalStat').textContent = acc!==null ? `정답 ${me.correct}개 · 정답률 ${acc}%` : '아직 문제를 풀지 않았어요';
+
+  const rankEl = el('finalRank');
+  let rank = null, denom = 0, unitWord = '명';
+  if(roundState.team_mode && me.team){
+    const standings = teamStandings(players);
+    const tIdx = standings.findIndex(s=> s.team === me.team);
+    rank = tIdx >= 0 ? tIdx + 1 : null;
+    denom = standings.length;
+    unitWord = '팀';
+  } else {
+    const ranked = rankedPlayers(players);
+    const idx = ranked.findIndex(p=>p.id===playerId);
+    rank = idx >= 0 ? idx + 1 : null;
+    denom = ranked.length;
+  }
+  if(rank){
+    rankEl.textContent = rank===1 ? '🏆 1등입니다!' : `${rank}등 / ${denom}${unitWord} 중`;
+    rankEl.classList.toggle('rank1', rank===1);
+  } else {
+    rankEl.textContent = '';
+    rankEl.classList.remove('rank1');
+  }
+
+  // 🐾 등수 보너스 코인 (개인전 1·2·3등, 팀전 1등 팀) — 같은 라운드는 한 번만
+  if(!DUEL_ID && rank && !roundState.raid_mode && (me.correct||0) > 0) pets.classBonus(roundState.token, rank, !!(roundState.team_mode && me.team));
+
+  // 🏅 숨은 칭호: 극장골(마지막 10초 안에 1등으로 올라서서 우승) · 불굴의 의지(방해 10번 이상 맞고도 1등)
+  if(!DUEL_ID && !roundState.team_mode && !roundState.raid_mode && rank === 1 && (me.floor||0) > 0){
+    if(lastNotFirstAt && roundState.end_time && lastNotFirstAt >= roundState.end_time - 10000) titles.unlockHidden('buzzer');
+    if(roundHits >= 10) titles.unlockHidden('indomitable');
+  }
+
+  // ⚔️ 라이벌 결과 (종료 순간의 층수 기준)
+  const rid = !roundState.team_mode ? (roundState.rivals || {})[playerId] : null;
+  const rival = rid ? players.find(p => p.id === rid) : null;
+  const rv = el('rivalResult');
+  if(rival){
+    const mf = me.floor||0, rf = rival.floor||0;
+    const nm = rival.name || '?';
+    rv.textContent = mf > rf ? `⚔️ 라이벌 ${nm} 님에게 승리! (${mf}층 vs ${rf}층) 🎉`
+      : mf < rf ? `⚔️ 라이벌 ${nm} 님에게 아쉽게 졌어요 (${mf}층 vs ${rf}층) — 다음 판에 설욕!`
+      : `⚔️ 라이벌 ${nm} 님과 무승부! (${mf}층 vs ${rf}층)`;
+  } else {
+    rv.textContent = '';
+  }
+  if(DUEL_ID){
+    const duelOpp = (rival && !rivalLeftEarly(rival)) ? rival : null;
+    const forced = (!duelOpp && rival) ? 'w' : undefined;   // 상대가 도중에 나갔으면 남은 쪽이 승리
+    if(!duelOpp) rv.textContent = '⚔️ 상대가 먼저 나가서 부전승이에요! 🎉';
+    recordDuelResult(me, duelOpp, forced); logDuelAsPractice(me, duelOpp || rival, !duelOpp, forced);
+  }
+  renderRaidResult();
+  showView('endedView');
+}
+
+// 보스 레이드 결과 — 시간 초과로 지면 학생 화면이 먼저 끝나고 전광판의 결과(raid_result)가 조금 늦게 도착하므로,
+// 결과가 도착했을 때 round 구독에서 한 번 더 불러 문구를 바로잡는다
+function renderRaidResult(){
+  const rr = el('raidResult');
+  el('endedView').classList.toggle('raid', !!roundState.raid_mode);
+  if(roundState.raid_mode){
+    const m = raidMine();
+    const res = roundState.raid_result;
+    rr.innerHTML = (res === 'win' ? '🎉 보스 격파!<br>반 전체 승리!' : res === 'lose' ? '💀 레이드 실패…<br>다음엔 꼭 이겨요!' : '👹 보스 레이드 종료') + (m ? `<br><span style="font-size:1.05rem; font-weight:700;">내가 준 피해 ${Number(m.dmg || 0).toLocaleString('ko-KR')}</span>` : '');
+    rr.classList.remove('hidden');
+  } else rr.classList.add('hidden');
+}
+
+function updateBanner(id, active, onActive){
+  const node = el(id);
+  node.classList.toggle('show', active);
+  if(active && onActive) onActive();
+}
+
+function tick(){
+  maybeReloadForUpdate();
+  if(!playerId) return;
+  const remaining = roundState.end_time!=null ? Math.max(0, Math.round((roundState.end_time - serverNow())/1000)) : null;
+  let effective = roundState.status;
+  if(roundState.status === 'running' && remaining!==null && remaining<=0) effective = 'ended';
+  if(effective === 'ended' && prevEffective !== 'ended') stopRoundEffects();
+
+  if(effective === 'idle'){
+    el('waitName').textContent = playerName + '님';
+    showView('waitingView');
+  } else if(effective === 'running'){
+    if(lastSeenToken !== roundState.token){
+      lastSeenToken = roundState.token;
+      // 같은 라운드 도중 새로고침한 경우면 저장해 둔 아이템 효과·방해 상태를 되살린다
+      const saved = loadFxState();
+      const restoring = !!(saved && saved.pid === playerId && saved.token === roundState.token);
+      queue = []; retryList = []; retryMiss = {}; lastQid = null; currentQid = null; currentQuestion = null; currentStartedAt = null;
+      unitStats = {}; qStats = {}; wrongMap = new Map(); classLogWritten = false;
+      roundHits = 0; lastNotFirstAt = 0;
+      // 아이템 로컬 상태 초기화 (새로고침 복원이면 들고 있던 아이템은 DB 값을 그대로 둔다)
+      if(!restoring) heldItem = null;
+      myBoost = 0; myShield = false;
+      mySnailNext = 0; festivalUntil = 0; festivalBy = ''; mySoloFestUntil = 0; myComboSparkUntil = 0; myImmuneUntil = 0;
+      myFogUntil = 0; myIceUntil = 0; myEarthquakeUntil = 0; myBeeUntil = 0; myWaterballoonUntil = 0;
+      myGoldenbellArmed = false; myJackpotArmed = false; mySnowballArmed = false; myVestUntil = 0; myShieldUntil = 0; myCloverUntil = 0; myAnthemNext = 0; myMirrorUntil = 0; mySirenUntil = 0;
+      myUndoAvailable = false; myUndoFloorDelta = 0; randomboxOfferPending = false;
+      petGuardUsed = 0; petStreakUsed = 0; petGiftCount = 0; petSpareItem = null; petSpareSince = 0;
+      myStealDefenses.forEach(d=>clearTimeout(d.timer)); myStealDefenses = []; myStealAttackUntil = 0;
+      syncStealActive();
+      clearTimeout(iceTimer); clearTimeout(fogTimer); clearTimeout(earthquakeTimer); clearTimeout(beeTimer); clearTimeout(waterballoonTimer);
+      el('qbox').classList.remove('fogged', 'shaking', 'beeswarm');
+      el('beeLayer').innerHTML = '';
+      stopScramble();
+      clearItemAlert();
+      // 이벤트 key는 매번 새로 생기는 push id라 라운드가 바뀌어도 비울 필요가 없다
+      // (비우면 새로고침 직후 이미 처리한 최근 공격이 한 번 더 적용됨)
+      el('comboOverlay').classList.add('hidden');
+      el('mineOverlay').classList.add('hidden');
+      minePending = null; comboPending = null;
+      if(restoring) restoreFxState(saved);
+      renderItemBar();
+      handleItemEvents(lastItemEvents);   // 라운드 준비(초기화·복원)를 마치기 전에 도착해 미뤄 둔 이벤트를 이제 처리
+    }
+    el('timerVal').textContent = fmtTime(remaining);
+    updateRaidUI();
+    if(currentQid === null && Object.keys(questionsObj).length>0){
+      assignNextQuestion();
+    }
+    saveFxState();
+    // 🐾 펫이 맡아 둔 선물: 아이템 칸이 1.2초 넘게 비어 있으면 건넨다 (아이템을 쓰는 도중에 끼어들지 않게)
+    if(petSpareItem && !heldItem && !randomboxOfferPending && itemsOn() && !roundEnded()){
+      if(!petSpareSince) petSpareSince = serverNow();
+      else if(serverNow() - petSpareSince > 1200){
+        heldItem = petSpareItem; petSpareItem = null; petSpareSince = 0;
+        update(roomRef(ROOM, 'players', playerId), { item: heldItem, name: playerName, lastActive: serverNow() });
+        showItemAlert(`🐾 펫이 맡아 둔 ${ITEMS[heldItem].emoji} ${ITEMS[heldItem].name} 받기!`);
+        renderItemBar();
+      }
+    } else petSpareSince = 0;
+    renderPetAbLine();
+    const bonus = activeBonus(roundState, serverNow());
+    updateBanner('bonusBanner', !!bonus, ()=> el('bonusRemain').textContent = bonus.remaining);
+    updateBanner('festivalBanner', serverNow() < festivalUntil, ()=>{
+      el('festivalWho').textContent = festivalBy ? festivalBy + ' 님의 ' : '';
+      el('festivalRemain').textContent = Math.ceil((festivalUntil - serverNow()) / 1000);
+    });
+    if(serverNow() >= festivalUntil) festivalBy = '';
+    updateBanner('soloFestBanner', serverNow() < mySoloFestUntil, ()=> el('soloFestRemain').textContent = Math.ceil((mySoloFestUntil - serverNow()) / 1000));
+    updateBanner('comboSparkBanner', serverNow() < myComboSparkUntil, ()=> el('comboSparkRemain').textContent = Math.ceil((myComboSparkUntil - serverNow()) / 1000));
+    updateBanner('goldenbellBanner', myGoldenbellArmed);
+    updateBanner('jackpotBanner', myJackpotArmed);
+    updateBanner('snowballBanner', mySnowballArmed);
+    updateBanner('vestBanner', serverNow() < myVestUntil, ()=> el('vestRemain').textContent = Math.ceil((myVestUntil - serverNow()) / 1000));
+    updateBanner('shieldBanner', serverNow() < myShieldUntil, ()=> el('shieldRemain').textContent = Math.ceil((myShieldUntil - serverNow()) / 1000));
+    updateBanner('cloverBanner', serverNow() < myCloverUntil, ()=> el('cloverRemain').textContent = Math.ceil((myCloverUntil - serverNow()) / 1000));
+    updateBanner('mirrorBanner', serverNow() < myMirrorUntil, ()=> el('mirrorRemain').textContent = Math.ceil((myMirrorUntil - serverNow()) / 1000));
+    updateBanner('sirenBanner', serverNow() < mySirenUntil, ()=> el('sirenRemain').textContent = Math.ceil((mySirenUntil - serverNow()) / 1000));
+    updateBanner('fogBanner', serverNow() < myFogUntil, ()=> el('fogRemain').textContent = Math.ceil((myFogUntil - serverNow()) / 1000));
+    updateBanner('iceBanner', serverNow() < myIceUntil, ()=> el('iceRemain').textContent = Math.ceil((myIceUntil - serverNow()) / 1000));
+    updateBanner('waterballoonBanner', serverNow() < myWaterballoonUntil, ()=> el('waterballoonRemain').textContent = Math.ceil((myWaterballoonUntil - serverNow()) / 1000));
+    updateBanner('earthquakeBanner', serverNow() < myEarthquakeUntil, ()=> el('earthquakeRemain').textContent = Math.ceil((myEarthquakeUntil - serverNow()) / 1000));
+    updateBanner('beeBanner', serverNow() < myBeeUntil, ()=> el('beeRemain').textContent = Math.ceil((myBeeUntil - serverNow()) / 1000));
+    updateBanner('stealAtkBanner', serverNow() < myStealAttackUntil, ()=> el('stealAtkRemain').textContent = Math.ceil((myStealAttackUntil - serverNow()) / 1000));
+    // 강탈 방어 창: 여러 명에게 동시에 저격당할 수 있어(주로 난타전) 가장 임박한 마감까지 남은 시간을 보여준다
+    const soonestDefDeadline = myStealDefenses.length ? Math.min(...myStealDefenses.map(d => d.deadline)) : 0;
+    updateBanner('stealDefBanner', serverNow() < soonestDefDeadline, ()=> el('stealDefRemain').textContent = Math.max(0, Math.ceil((soonestDefDeadline - serverNow()) / 1000)));
+    showView('playView');
+  } else if(effective === 'ended'){
+    if(!myAnswered){
+      // 이 라운드가 시작된 뒤 한 번도 참여하지 못했다면(예: 라운드가 끝난 뒤 새로 들어온 학생)
+      // 지난 게임의 종료 화면 대신 대기 화면을 보여준다
+      el('waitName').textContent = playerName + '님';
+      showView('waitingView');
+    } else if(prevEffective !== 'ended'){
+      showEndedView();
+    }
+  }
+  prevEffective = effective;
+}
+
+// ── 새로고침 대비: 이번 라운드의 아이템 효과·방해 상태를 이 기기에 저장해 두었다가 되살린다 ──
+const FX_STORE_KEY = 'rg_fb_' + ROOM + '_fx';
+const TIMED_FX = ['fog', 'ice', 'waterballoon', 'earthquake', 'bee'];
+function loadFxState(){
+  try{ return JSON.parse(localStorage.getItem(FX_STORE_KEY) || 'null'); }catch(_e){ return null; }
+}
+function clearFxState(){
+  try{ localStorage.removeItem(FX_STORE_KEY); }catch(_e){}
+}
+function saveFxState(){
+  if(!playerId || lastSeenToken !== roundState.token) return;
+  const now = serverNow();
+  const seen = {};
+  seenItemEvents.forEach((at, k) => { if(now - at <= 15000) seen[k] = at; else seenItemEvents.delete(k); });
+  const state = {
+    pid: playerId, token: roundState.token,
+    boost: myBoost, shield: myShield, snail: mySnailNext,
+    festivalUntil, festivalBy, soloFest: mySoloFestUntil, comboSpark: myComboSparkUntil,
+    goldenbell: myGoldenbellArmed, jackpot: myJackpotArmed, snowball: mySnowballArmed,
+    vest: myVestUntil, barrier: myShieldUntil, clover: myCloverUntil, anthem: myAnthemNext,
+    mirror: myMirrorUntil, siren: mySirenUntil, immune: myImmuneUntil, stealAtk: myStealAttackUntil,
+    undo: myUndoAvailable, undoStreak: myUndoStreak, undoFloor: myUndoFloorDelta,
+    fx: { fog: myFogUntil, ice: myIceUntil, waterballoon: myWaterballoonUntil, earthquake: myEarthquakeUntil, bee: myBeeUntil },
+    steals: myStealDefenses.map(d => ({ amt: d.amt, deadline: d.deadline, attackerId: d.attackerId || null })),
+    mine: minePending, combo: comboPending, seen,
+    pet: { g: petGuardUsed, s: petStreakUsed, c: petGiftCount, spare: petSpareItem }
+  };
+  try{ localStorage.setItem(FX_STORE_KEY, JSON.stringify(state)); }catch(_e){}
+}
+function restoreFxState(s){
+  const now = serverNow();
+  myBoost = s.boost || 0; myShield = !!s.shield; mySnailNext = s.snail || 0;
+  festivalUntil = s.festivalUntil || 0; festivalBy = s.festivalBy || '';
+  mySoloFestUntil = s.soloFest || 0; myComboSparkUntil = s.comboSpark || 0;
+  myGoldenbellArmed = !!s.goldenbell; myJackpotArmed = !!s.jackpot; mySnowballArmed = !!s.snowball;
+  myVestUntil = s.vest || 0; myShieldUntil = s.barrier || 0; myCloverUntil = s.clover || 0; myAnthemNext = s.anthem || 0;
+  myMirrorUntil = s.mirror || 0; mySirenUntil = s.siren || 0; myImmuneUntil = s.immune || 0; myStealAttackUntil = s.stealAtk || 0;
+  myUndoAvailable = !!s.undo; myUndoStreak = s.undoStreak || 0; myUndoFloorDelta = s.undoFloor || 0;
+  { const pt = s.pet || {}; petGuardUsed = pt.g || 0; petStreakUsed = pt.s || 0; petGiftCount = pt.c || 0; petSpareItem = pt.spare || null; }
+  // 시간형 방해는 남은 시간만큼 다시 건다 (문제는 곧이어 새로 나오며, renderQuestion이 지진·얼음 상태를 이어받는다)
+  TIMED_FX.forEach(t => {
+    const until = (s.fx && s.fx[t]) || 0;
+    if(until > now) applyIncomingFx(t, null, false, until - now);
+  });
+  // 강탈 방어 창: 마감 시각은 그대로, 방어 대상은 새로 나올 문제로 연결 (이미 마감이 지났으면 곧바로 방어 실패 처리)
+  (s.steals || []).forEach(d => armStealDefense({ amt: d.amt, qid: null, deadline: d.deadline, attackerId: d.attackerId, timer: null }));
+  syncStealActive();
+  if(s.mine) openMineOverlay(s.mine.attackerId, s.mine.label);
+  if(s.combo != null) openComboSparkPicker(s.combo, () => {});
+}
+
+// 게임이 끝나면 모든 아이템 효과와 진행 중인 상태(방해·강탈 방어·지뢰·카드 뽑기)를 즉시 멈춘다
+function stopRoundEffects(){
+  myStealDefenses.forEach(d => clearTimeout(d.timer)); myStealDefenses = []; myStealAttackUntil = 0;
+  if(playerId) syncStealActive();
+  clearTimeout(iceTimer); clearTimeout(fogTimer); clearTimeout(earthquakeTimer); clearTimeout(beeTimer); clearTimeout(waterballoonTimer);
+  el('qbox').classList.remove('fogged', 'shaking', 'beeswarm');
+  el('beeLayer').innerHTML = '';
+  stopScramble();
+  myFogUntil = 0; myIceUntil = 0; myEarthquakeUntil = 0; myBeeUntil = 0; myWaterballoonUntil = 0;
+  mySnailNext = 0; festivalUntil = 0; festivalBy = ''; mySoloFestUntil = 0; myComboSparkUntil = 0;
+  myBoost = 0; myShield = false; myGoldenbellArmed = false; myJackpotArmed = false; mySnowballArmed = false;
+  myVestUntil = 0; myShieldUntil = 0; myCloverUntil = 0; myAnthemNext = 0; myMirrorUntil = 0; mySirenUntil = 0;
+  myImmuneUntil = 0; myUndoAvailable = false; myUndoFloorDelta = 0; randomboxOfferPending = false;
+  el('comboOverlay').classList.add('hidden');
+  el('mineOverlay').classList.add('hidden');
+  minePending = null; comboPending = null;
+  clearItemAlert();
+  clearFxState();
+}
+
+let listening = false;       // 방 전체 구독·타이머는 한 번만 건다 (내보내졌다가 다시 참여해도 중복되지 않게)
+let myNodeUnsubs = [];       // 내 id에 묶인 구독 — 다시 참여하면 새 id로 갈아 끼운다
+const WAIT_SUB_TEXT = DUEL_ID ? '⚔️ 상대가 들어오면 바로 시작해요...' : '선생님이 게임을 시작하기를 기다리는 중...';
+function startListening(){
+  el('waitName').textContent = playerName + '님';
+  el('waitSub').textContent = WAIT_SUB_TEXT;
+  showView('waitingView');
+  titles.bindButton(el('titlesBtnWait'));
+  el('soloBtnWait').onclick = () => { location.href = 'solo.html'; };
+  // 잘못 들어왔을 때: 수업 참여를 취소(참여 기록 삭제)하고 과목(한국사·세계사·상식) 고르는 화면으로 돌아간다
+  el('backBtnWait').onclick = () => {
+    if(kicked) return;
+    kicked = true;   // 내 노드가 지워질 때 '내보내졌어요' 알림이 뜨지 않도록
+    const pRef = playerId ? roomRef(ROOM, 'players', playerId) : null;
+    if(pRef){ onDisconnect(pRef).cancel().catch(()=>{}); set(pRef, null).catch(()=>{}); }
+    stopChat();
+    localStorage.removeItem(STORAGE_ID_KEY);
+    clearFxState();
+    location.href = '../student.html#subject-join';   // 과목 고르는 화면으로
+  };   // 수업 참여 대기 중 바로 혼자 연습으로 (같은 과목 폴더의 solo.html)
+  titles.bindButton(el('titlesBtnEnd'));
+  titles.setIdentity(classKey(), playerName);
+  pets.bindButton(el('petShopBtnWait'), null, 'shop');
+  pets.bindButton(el('petCareBtnWait'), null, 'care');
+  pets.bindButton(el('petShopBtnEnd'), null, 'shop');
+  pets.bindButton(el('petCareBtnEnd'), null, 'care');
+  pets.bindAvatar(el('avatarChar'));
+  pets.setIdentity(classKey(), playerName);
+  pets.syncPet();   // 새로 만든 내 players 노드에 펫을 다시 올린다
+  titles.syncRep();   // 새로 만든(또는 초기화 뒤 다시 만든) 내 players 노드에 대표 칭호를 다시 올린다
+  // 새로고침 직전까지 처리한 이벤트는 다시 처리하지 않도록 먼저 채워 둔다 (item_events 첫 수신보다 앞서야 함)
+  const savedFx = loadFxState();
+  if(savedFx && savedFx.pid === playerId && savedFx.seen){
+    Object.entries(savedFx.seen).forEach(([k, at]) => seenItemEvents.set(k, at));
+  }
+  if(listening){ listenMyNode(); return; }
+  listening = true;
+
+  onValue(roomRef(BASE_ROOM, 'questions'), (snap)=>{
+    questionsObj = snap.val() || {};
+    titles.refresh();
+  });
+
+  onValue(roomRef(ROOM, 'round'), (snap)=>{
+    const r = snap.val();
+    roundState = r ? {
+      status: r.status || 'idle', units: r.units || [],
+      duration_sec: r.duration_sec || 300, end_time: r.end_time ?? null, token: r.token || 0,
+      // 예전 버전은 order='recent' 하나로 저장했음 → order='random' + weight='recent'로 해석
+      order: r.order === 'recent' ? 'random' : (r.order || 'random'),
+      weight: r.order === 'recent' ? 'recent' : (r.weight || 'even'),
+      qids: r.qids || [],
+      team_mode: !!r.team_mode, team_count: r.team_count || 4, bonus: r.bonus || [],
+      items_mode: (r.items_mode === 'mild' ? 'nanta' : r.items_mode) || 'off',   // 구버전 '순한맛' 값 호환
+      rivals: r.rivals || {}, rival_mode: !!r.rival_mode,
+      raid_mode: !!r.raid_mode, raid_result: r.raid_result || ''
+    } : { status:'idle', units:[], duration_sec:300, end_time:null, token:0, order:'random', weight:'even', qids:[], team_mode:false, team_count:4, bonus:[], items_mode:'off', rivals:{} };
+    itemsMode = roundState.items_mode;
+    // 종료 화면을 이미 띄운 뒤에 레이드 결과가 도착하면 결과 문구만 다시 그린다
+    if(roundState.raid_mode && !el('endedView').classList.contains('hidden')) renderRaidResult();
+    refreshUnitLabels();
+    el('avatarChar').hidden = roundState.team_mode;   // 팀전에서는 개인 캐릭터 숨김
+    el('festivalScope').textContent = roundState.team_mode ? '우리 팀' : '모두';
+    renderItemBar();
+    renderItemGuide();
+    updateRankBadge();
+    updateRivalLine();
+  });
+
+  listenMyNode();
+
+  // 게임 화면을 나가거나 연결이 끊기면 서버가 offlineAt(끊긴 시각)을 남기고, 10초(OFFLINE_KICK_MS) 안에
+  // 다시 연결되지 않으면 접속해 있는 다른 화면이 이 학생을 자동으로 내보낸다(sweepOfflinePlayers).
+  // 예전처럼 끊기는 즉시 지우면(onDisconnect().remove()) 폰 화면이 잠깐 꺼지거나 와이파이↔LTE가 바뀔 때마다
+  // 점수가 날아가서, 10초 유예를 둔다. 다시 연결되면 offlineAt을 지워 유예를 취소한다.
+  armPresence();
+  setInterval(()=> sweepOfflinePlayers(ROOM, allPlayers), 2000);
+  if(DUEL_ID) setInterval(checkDuelAbandoned, 2000);
+
+  // 아이템전: 전체 명단(방해 대상 계산) + 아이템 이벤트 수신
+  onValue(roomRef(ROOM, 'players'), (snap)=>{
+    allPlayers = Object.entries(snap.val() || {}).map(([id,p])=>({ id, ...p }));
+    if(roundState.status === 'running' && !roundState.team_mode && !roundEnded()){
+      const top = rankedPlayers(allPlayers)[0];
+      if(!top || top.id !== playerId) lastNotFirstAt = serverNow();
+    }
+    checkMyOvertake();
+    updateRankBadge();
+    updateRivalLine();
+    tryStartDuel();
+    checkDuelAbandoned();
+  });
+  onValue(roomRef(ROOM, 'item_events'), (snap)=>{
+    lastItemEvents = snap.val() || {};
+    handleItemEvents(lastItemEvents);
+  });
+
+  // 보스 레이드: 전광판이 정해 주는 보스 상태 (내 상태는 listenMyNode에서)
+  onValue(roomRef(ROOM, 'raid_state', 'boss'), (snap)=>{ raidBoss = snap.val() || null; updateRaidUI(); });
+
+  renderItemBar();
+  renderItemGuide();
+  setInterval(tick, 250);
+}
+
+// 내 players 노드·레이드 개인 상태 구독 — 참여할 때마다 지금 id로 새로 건다
+function listenMyNode(){
+  myNodeUnsubs.forEach(u => { try{ u(); }catch(_e){} });
+  const myId = playerId;
+  myNodeUnsubs = [
+  onValue(roomRef(ROOM, 'players', myId), (snap)=>{
+    if(myId !== playerId) return;
+    const p = snap.val();
+    if(!p){
+      handleRemovedFromRoster();
+      return;
+    }
+    if(p.left_solo){ handleLeftForSolo(); return; }   // 이 학생이 혼자 연습을 시작함 — 이 탭은 수업 참여에서 나간다
+    // 같은 학생이 두 탭으로 열어 두었다가 한쪽을 닫으면 그 탭의 끊김 기록이 남는다 — 이 탭은 아직 연결돼 있으니 지우고 다시 예약
+    if(p.offlineAt && fbConnected) registerDisconnect();
+    lastFloor = p.floor||0;
+    myAnswered = ((p.correct||0) + (p.wrong||0)) > 0;
+    heldItem = p.item || null;
+    renderItemBar();
+    el('floorVal').textContent = p.floor||0;
+    if(p.avatar && AVATAR_IDLE !== p.avatar){
+      AVATAR_IDLE = p.avatar;
+      const av = el('avatarChar');
+      if(!av.classList.contains('happy') && !av.classList.contains('sad') && !pets.hasPet()){
+        av.textContent = AVATAR_IDLE;
+      }
+    }
+    myTeam = roundState.team_mode ? (p.team || null) : null;
+    const badge = el('teamBadge');
+    const tInfo = (roundState.team_mode && p.team) ? teamInfo(p.team) : null;
+    if(tInfo){
+      badge.textContent = tInfo.label;
+      badge.style.setProperty('--tcolor', tInfo.color);
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
+    }
+    updateRankBadge();
+  }),
+  // 보스 레이드: 전광판이 정해 주는 내 상태
+  onValue(roomRef(ROOM, 'raid_state', 'p', myId), (snap)=>{ if(myId !== playerId) return; myRaid = snap.val() || null; updateRaidUI(); })
+  ];
+}
+
+// ── 보스 레이드 ─────────────────────────────────────
+let myRaid = null, raidBoss = null, lastRaidHearts = null, lastRaidShields = null;
+function raidOn(){ return !!roundState.raid_mode && roundState.status === 'running' && !roundEnded(); }
+function raidMine(){ return myRaid && myRaid.tk === roundState.token ? myRaid : null; }
+// 지금 답을 낼 수 없는 이유 (없으면 null)
+function raidBlockInfo(){
+  const m = raidMine();
+  if(!raidOn() || !m) return null;
+  const now = serverNow();
+  if(m.ko > now) return { icon:'💀', text:'쓰러졌어요!', sub:`${Math.ceil((m.ko - now)/1000)}초 뒤에 부활해요` };
+  if(m.ar > now) return { icon:'🔗', text:(raidBoss && raidBoss.arn) || '끈끈이에 붙잡혔어요!', sub:`친구들이 보스를 공격하면 풀려나요 · ${Math.ceil((m.ar - now)/1000)}초 안에 구출되지 못하면 쓰러져요` };
+  if(m.st > now) return { icon:'😵', text:'기절했어요!', sub:`${Math.ceil((m.st - now)/1000)}초 뒤에 다시 싸울 수 있어요` };
+  return null;
+}
+function updateRaidUI(){
+  const on = raidOn();
+  document.body.classList.toggle('raid-on', !!roundState.raid_mode && roundState.status === 'running');
+  el('raidHud').classList.toggle('hidden', !on);
+  const m = raidMine();
+  const now = serverNow();
+  if(!on){
+    ['raidWarn','raidCheck','raidBlock'].forEach(id=> el(id).classList.add('hidden'));
+    el('qbox').classList.remove('raid-censor');
+    lastRaidHearts = null; lastRaidShields = null;
+    return;
+  }
+  if(raidBoss && raidBoss.tk === roundState.token){
+    el('raidBossName').textContent = '👹 ' + (raidBoss.name || '보스');
+    el('raidHpFill').style.width = Math.max(0, Math.min(100, raidBoss.hp / Math.max(1, raidBoss.max) * 100)) + '%';
+  }
+  const hearts = m ? m.h : null;
+  const shields = m && m.sh ? m.sh : 0;
+  el('raidHearts').innerHTML = hearts == null ? '' : '♥'.repeat(Math.max(0, hearts)) + (shields ? ' <span class="sh">' + '🛡️'.repeat(shields) + '</span>' : '') + (m.ko > now ? ' 💀' : '');
+  // 맞았을 때: 화면이 붉게 번쩍 + 진동
+  if(hearts != null && lastRaidHearts != null && hearts < lastRaidHearts){
+    const f = document.createElement('div'); f.className = 'raid-flash'; document.body.appendChild(f);
+    setTimeout(()=> f.remove(), 600);
+    try{ navigator.vibrate && navigator.vibrate(200); }catch(_e){}
+  }
+  // 방패가 공격을 막았을 때: 파랗게 번쩍
+  if(hearts != null && lastRaidHearts != null && hearts === lastRaidHearts && lastRaidShields != null && shields < lastRaidShields && !(m.ko > now)){
+    const f = document.createElement('div'); f.className = 'raid-flash shield'; document.body.appendChild(f);
+    setTimeout(()=> f.remove(), 600);
+  }
+  if(hearts != null) lastRaidHearts = hearts;
+  lastRaidShields = hearts != null ? shields : null;
+  el('raidWarn').classList.toggle('hidden', !(m && m.tg > now));
+  const ck = m && m.ck > now;
+  el('raidCheck').classList.toggle('hidden', !ck);
+  if(ck) el('raidCheck').textContent = `📋 ${(raidBoss && raidBoss.ckn) || '슬라임 검문'}! ${Math.ceil((m.ck - now)/1000)}초 안에 정답을 내면 보스가 기절해요!`;
+  el('qbox').classList.toggle('raid-censor', !!(m && m.ce > now));
+  el('qbox').dataset.censor = (raidBoss && raidBoss.cen) || '검열';
+  const b = raidBlockInfo();
+  el('raidBlock').classList.toggle('hidden', !b);
+  if(b){ el('raidBlockIcon').textContent = b.icon; el('raidBlockText').textContent = b.text; el('raidBlockSub').textContent = b.sub; }
+}
+
+// 대기 화면(이름 입력 후 게임 시작 전)에서 미리 볼 수 있는 아이템 설명 — 실제 카탈로그(ITEMS)를 그대로 사용해
+// 관리자 설정과 내용이 어긋나지 않게 함. 아이템전이 꺼져 있으면 아예 숨김.
+const ITEM_KIND_LABEL = {
+  self: '⚡ 자기 강화', comeback: '🔥 하위권 응원', defense: '🛡️ 방어', attack: '🗡️ 견제(방해)', global: '🌐 전체 효과'
+};
+const ITEM_KIND_ORDER = ['self', 'comeback', 'defense', 'attack', 'global'];
+// 안개·얼음·미끄럼틀은 난타전/매운맛/기본 모드마다 지속시간·수치가 달라서(applyIncomingFx·slideDown 참고),
+// ITEMS 카탈로그의 기본 desc(대표값)만 보여주면 난타전 학생에게 실제와 다른 수치가 뜬다 — 모드별로 맞춰 보여준다.
+function itemDescFor(k, it, nanta){
+  if(k === 'fog'){
+    const s = (nanta ? ITEM_FX_MS.fogNanta : itemsMode === 'spicy' ? ITEM_FX_MS.fogSpicy : ITEM_FX_MS.fog) / 1000;
+    return `선두권 문제 화면이 ${s}초간 흐려짐`;
+  }
+  if(k === 'ice'){
+    const s = (nanta ? ITEM_FX_MS.iceNanta : itemsMode === 'spicy' ? ITEM_FX_MS.iceSpicy : ITEM_FX_MS.ice) / 1000;
+    return `선두권이 얼음이 녹을 때까지 ${s}초간 제출 불가 (답 입력은 가능)`;
+  }
+  if(k === 'waterballoon'){
+    const s = (nanta ? ITEM_FX_MS.waterballoonNanta : itemsMode === 'spicy' ? ITEM_FX_MS.waterballoonSpicy : ITEM_FX_MS.waterballoon) / 1000;
+    return `선두권이 물기가 마를 때까지 ${s}초간 제출 불가 (답 입력은 가능)`;
+  }
+  if(k === 'earthquake'){
+    const s = (nanta ? ITEM_FX_MS.earthquakeNanta : itemsMode === 'spicy' ? ITEM_FX_MS.earthquakeSpicy : ITEM_FX_MS.earthquake) / 1000;
+    return `선두권 문제 화면이 흔들리고 글자가 ${s}초간 뒤섞임`;
+  }
+  if(k === 'bee'){
+    const s = (nanta ? ITEM_FX_MS.beeNanta : itemsMode === 'spicy' ? ITEM_FX_MS.beeSpicy : ITEM_FX_MS.bee) / 1000;
+    return `선두권 문제가 ${s}초간 벌떼에 가려짐`;
+  }
+  if(k === 'slide'){
+    return '선두권 -3층';
+  }
+  return it.desc;
+}
+// 라이벌전에서는 방해 아이템 설명의 대상(선두권·상위권)을 '라이벌'로 바꿔 보여준다
+function rivalizeDesc(d){
+  return String(d || '').replace(/선두권\(또는 지목된 상대\)|선두권|상위권/g, '라이벌');
+}
+// 🐾 게임 화면 아래 '내 펫 능력' 한 줄 — 아이템전에서만
+function renderPetAbLine(){
+  const line = el('petAbLine');
+  if(!line) return;
+  let txt = '';
+  if(itemsOn() && !roundState.raid_mode){
+    const a = pets.ability(itemsMode);
+    if(a && a.sick) txt = `🐾 ${a.petName} — 아파서 능력을 못 써요 (펫 키우기에서 약을 주세요)`;
+    else if(a){
+      const st = a.key === 'guard' ? `방해 막기 ${Math.max(0, a.v - petGuardUsed)}번 남음`
+        : a.key === 'streak' ? `연속 지키기 ${Math.max(0, a.v - petStreakUsed)}번 남음`
+        : a.key === 'gift' ? (petSpareItem ? `선물 맡아 두는 중: ${ITEMS[petSpareItem].emoji} ${ITEMS[petSpareItem].name}` : `선물까지 정답 ${a.v - petGiftCount % a.v}개`)
+        : a.text;
+      txt = `🐾 ${a.petName} · ${a.icon} ${a.name}: ${st}`;
+    }
+  }
+  if(txt !== petAbText){ petAbText = txt; line.textContent = txt; }
+}
+
+function renderItemGuide(){
+  const box = el('itemGuide');
+  if(!box) return;
+  if(!itemsOn()){ box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const nanta = itemsMode === 'nanta';
+  const rivalGuide = !roundState.team_mode && (roundState.rival_mode || rivalRound());   // 라이벌전: 방해는 라이벌에게만
+  el('itemGuideIntro').textContent = (rivalGuide ? '⚔️ 라이벌전이라 방해 아이템은 내 라이벌에게만 날아가요. ' : '') + (nanta
+    ? '정답을 맞힐 때마다 아이템을 1개 받아요 (최대 1개 보유, 버리기도 가능)'
+    : '3연속 정답마다 아이템을 1개 받아요 (최대 1개 보유, 버리기도 가능)')
+    + (()=>{ const a = pets.ability(itemsMode); return a ? ` · 🐾 내 펫 ${a.petName}의 능력: ${a.icon} ${a.name} — ${a.text}${a.sick ? ' (지금은 아파서 못 써요)' : ''}` : ''; })();
+  const groups = {};
+  Object.entries(ITEMS).forEach(([k, it])=>{
+    if(k === 'randombox') return;   // 랜덤박스는 스스로 뽑지 못하고 선생님이 뿌릴 때만 받음
+    // 실제로 뽑히는 아이템만 보여 준다 (shared/lib.js의 itemPool과 같은 규칙)
+    if(nanta && (k === 'vest' || k === 'undo' || k === 'reroll' || k === 'shield' || k === 'jackpot' || k === 'festival')) return;   // 난타전엔 없는 아이템(인생 한방·축제 포함)
+    if(k === 'anthem' && !roundState.team_mode) return;   // 팀 응원가는 팀전에서만
+    if(k === 'festival' && !roundState.team_mode) return;   // 축제는 팀전 전용
+    (groups[it.kind] || (groups[it.kind] = [])).push([k, it]);
+  });
+  el('itemGuideList').innerHTML = ITEM_KIND_ORDER
+    .filter(kind => groups[kind] && groups[kind].length)
+    .map(kind => `
+      <div class="item-guide-group">
+        <h4>${ITEM_KIND_LABEL[kind]}</h4>
+        ${groups[kind].map(([k, it]) => `<div class="item-guide-row">${it.emoji} <b>${escapeHtml(it.name)}</b> — ${escapeHtml(rivalGuide && it.kind === 'attack' ? rivalizeDesc(itemDescFor(k, it, nanta)) : itemDescFor(k, it, nanta))}</div>`).join('')}
+      </div>`).join('');
+}
+
+// ── 아이템 UI / 사용 / 효과 ─────────────────────────
+// bar.innerHTML을 매번 다시 쓰면 내용이 그대로여도 버튼 DOM이 새로 생겨 itemPop 등장 애니메이션이
+// 계속 재생되어 화면이 깜박여 보인다(내 플레이어 노드는 정답/오답마다 자주 갱신되어 renderItemBar가 잦다).
+// 실제로 내용이 달라질 때만 innerHTML을 갈아끼워 불필요한 재생을 막는다.
+function setItemBarHtml(bar, html){
+  if(bar.dataset.sig === html) return;
+  bar.dataset.sig = html;
+  bar.innerHTML = html;
+}
+function renderItemBar(){
+  const bar = el('itemBar');
+  const hint = el('itemHintLine');
+  if(!bar || !hint) return;
+  if(!itemsOn()){ setItemBarHtml(bar, ''); hint.textContent = ''; return; }
+  // 교사가 뿌린 랜덤박스 — 이미 든 아이템이 있어 교체 여부를 고르는 중
+  if(randomboxOfferPending && heldItem && heldItem !== 'randombox' && ITEMS[heldItem]){
+    setItemBarHtml(bar,
+      `<button type="button" class="item-btn" id="rbAcceptBtn">🎁 랜덤박스로 바꾸기<small>지금 든 ${ITEMS[heldItem].name}은 사라져요</small></button>` +
+      `<button type="button" class="item-discard-btn" id="rbDeclineBtn">유지</button>`);
+    el('rbAcceptBtn').onclick = () => {
+      el('rbAcceptBtn').disabled = true; el('rbDeclineBtn').disabled = true;
+      delete bar.dataset.sig;   // disabled 상태는 innerHTML에 반영 안 되므로 다음 렌더가 내용이 같아도 강제로 새로 그리게 함
+      randomboxOfferPending = false;
+      acceptRandombox().catch(err => console.warn('acceptRandombox', err));
+    };
+    el('rbDeclineBtn').onclick = () => {
+      randomboxOfferPending = false;
+      showItemAlert('🎁 랜덤박스를 거절했어요 (기존 아이템 유지)');
+      renderItemBar();
+    };
+    hint.textContent = '선생님이 준 랜덤박스 — 바꾸거나 유지하세요';
+    return;
+  }
+  if(heldItem && ITEMS[heldItem]){
+    const it = ITEMS[heldItem];
+    let desc = it.desc;
+    if(!roundState.team_mode && heldItem === 'steal' && itemsMode === 'nanta'){
+      desc = `상위권 -5${unitLabel()}, 나 +5${unitLabel()}`;
+    }
+    // 안개·얼음은 모드별로 지속시간이 다르므로(난타전 5초·매운맛 10초) 실제 값으로 표시
+    if(heldItem === 'fog'){
+      const s = (itemsMode === 'nanta' ? ITEM_FX_MS.fogNanta : itemsMode === 'spicy' ? ITEM_FX_MS.fogSpicy : ITEM_FX_MS.fog) / 1000;
+      desc = `선두권 문제 화면이 ${s}초간 흐려짐`;
+    } else if(heldItem === 'ice'){
+      const s = (itemsMode === 'nanta' ? ITEM_FX_MS.iceNanta : itemsMode === 'spicy' ? ITEM_FX_MS.iceSpicy : ITEM_FX_MS.ice) / 1000;
+      desc = `선두권이 얼음이 녹을 때까지 ${s}초간 제출 불가 (답 입력은 가능)`;
+    } else if(heldItem === 'waterballoon'){
+      const s = (itemsMode === 'nanta' ? ITEM_FX_MS.waterballoonNanta : itemsMode === 'spicy' ? ITEM_FX_MS.waterballoonSpicy : ITEM_FX_MS.waterballoon) / 1000;
+      desc = `선두권이 물기가 마를 때까지 ${s}초간 제출 불가 (답 입력은 가능)`;
+    } else if(heldItem === 'earthquake'){
+      const s = (itemsMode === 'nanta' ? ITEM_FX_MS.earthquakeNanta : itemsMode === 'spicy' ? ITEM_FX_MS.earthquakeSpicy : ITEM_FX_MS.earthquake) / 1000;
+      desc = `선두권 문제 화면이 흔들리고 글자가 ${s}초간 뒤섞임`;
+    } else if(heldItem === 'bee'){
+      const s = (itemsMode === 'nanta' ? ITEM_FX_MS.beeNanta : itemsMode === 'spicy' ? ITEM_FX_MS.beeSpicy : ITEM_FX_MS.bee) / 1000;
+      desc = `선두권 문제가 ${s}초간 벌떼에 가려짐`;
+    } else if(heldItem === 'slide'){
+      desc = itemDescFor('slide', it, itemsMode === 'nanta');
+    }
+    if(roundState.team_mode){
+      const u = unitLabel();
+      if(heldItem === 'ladder') desc = `즉시 +2${u}`;
+      else if(heldItem === 'rocket') desc = `즉시 +5${u}`;
+      else if(heldItem === 'steal') desc = `상대 팀 1등 -3${u}, 나 +3${u}`;
+      else if(heldItem === 'slide') desc = `상대 팀 1등 -3${u}`;
+      else if(heldItem === 'banana') desc = `상대 팀 1등이 바나나를 밟아 즉시 -2${u}`;
+      else if(heldItem === 'mine') desc = `상대 팀 1등에게 설치 — 카드 3장 중 1장만 생존, 나머지는 -1~-4${u}`;
+      else if(heldItem === 'goldenbell') desc = `다음 정답 ×3! 틀리면 연속 끊김 -2${u}`;
+      else if(heldItem === 'jackpot') desc = `다음 정답 +20${u} / 오답 -10${u}`;
+      else if(heldItem === 'snowball') desc = `다음 정답에 지금 연속 수만큼 ${u} 추가 (최대 10)`;
+      else if(heldItem === 'vest') desc = `20초간 틀려도 ${u}·연속 유지`;
+      else if(heldItem === 'clover') desc = `30초간 정답마다 50%로 +1${u} 더`;
+      else if(heldItem === 'roulette') desc = `즉시 +1 ~ +8${u} 랜덤!`;
+      else if(heldItem === 'lottery') desc = `즉시 +3 ~ +10${u} 랜덤! (+10은 4%)`;
+    }
+    if(rivalRound() && it.kind === 'attack') desc = rivalizeDesc(desc);
+    setItemBarHtml(bar,
+      `<button type="button" class="item-btn" id="useItemBtn">${it.emoji} ${it.name} 사용<small>${desc}</small></button>` +
+      `<button type="button" class="item-discard-btn" id="discardItemBtn">버리기</button>`);
+    el('useItemBtn').onclick = () => {
+      el('useItemBtn').disabled = true;
+      el('discardItemBtn').disabled = true;
+      delete bar.dataset.sig;   // disabled 상태는 innerHTML에 반영 안 되므로 다음 렌더가 내용이 같아도 강제로 새로 그리게 함
+      useItem().catch(err => console.warn('useItem', err));
+    };
+    el('discardItemBtn').onclick = () => {
+      el('useItemBtn').disabled = true;
+      el('discardItemBtn').disabled = true;
+      delete bar.dataset.sig;
+      discardItem().catch(err => console.warn('discardItem', err));
+    };
+    hint.textContent = '안 쓸 아이템은 버리면 다음 걸 받아요';
+  } else {
+    setItemBarHtml(bar, '');
+    hint.textContent = itemsMode !== 'nanta' ? '3연속 정답하면 아이템 획득!'
+      : inTopRanks(allPlayers, playerId, NANTA_TARGET_TOP) ? ''
+      : '정답마다 아이템! 상위 3등을 저격하세요 ⚔️';
+  }
+}
+
+// 일회성 사용/피격 알림은 2.5초 뒤 자동으로 사라진다.
+// sticky=true인 알림(아이템 획득, 안개·얼음 걸린 직후, 강탈 방어 대기)은 예외적으로
+// 문제가 바뀌거나(renderQuestion) 효과가 끝날 때까지 유지된다.
+// (축제 계열은 별도 — 위 tick()의 festivalBanner가 남은 시간과 함께 효과 지속 동안 계속 표시)
+const ITEM_ALERT_MS = 1500;
+function showItemAlert(msg, isHtml, sticky){
+  const a = el('itemAlert');
+  if(!a) return;
+  clearTimeout(itemAlertTimer);
+  if(isHtml) a.innerHTML = msg; else a.textContent = msg;  // isHtml은 고정 문자열에만 사용 (플레이어 이름 등 입력값 금지)
+  a.classList.add('show');
+  if(!sticky) itemAlertTimer = setTimeout(clearItemAlert, ITEM_ALERT_MS);
+}
+function clearItemAlert(){
+  const a = el('itemAlert');
+  if(a){ a.textContent = ''; a.classList.remove('show'); }
+}
+
+// 개인전 7위 이하는 전광판 추월 알림에서 빠지므로, 내가 누군가를 제치면 내 화면에라도 띄운다
+function checkMyOvertake(){
+  if(!playerId || roundState.team_mode) return;
+  if(roundState.status !== 'running' || roundEnded()){ myPrevRankMap = null; return; }
+  const ranked = rankedPlayers(allPlayers).filter(p=> p.name);
+  const cur = {};
+  ranked.forEach((p,i)=> cur[p.id] = i + 1);
+  const myRank = cur[playerId];
+  const prev = myPrevRankMap;
+  myPrevRankMap = cur;
+  if(myRank == null || !prev) return;
+
+  const myOld = prev[playerId];
+  if(myOld == null || myRank >= myOld) return;      // 순위 상승이 아님
+  if(myRank < 7) return;                            // 상위 6위는 전광판이 담당
+  const me = allPlayers.find(p=> p.id === playerId);
+  if(!me || (me.floor || 0) <= 0) return;
+
+  // 방금 제친 상대: 예전엔 나보다 앞, 지금은 나보다 뒤 → 그중 현재 가장 가까운 사람
+  let passed = null, passedRank = Infinity;
+  for(const p of ranked){
+    if(p.id === playerId) continue;
+    const po = prev[p.id], pn = cur[p.id];
+    if(po != null && pn != null && po < myOld && pn > myRank && pn < passedRank){
+      passed = p; passedRank = pn;
+    }
+  }
+  if(!passed) return;
+  const now = serverNow();
+  if(now - myLastOvertakeAt < MY_OVERTAKE_CD) return;
+  myLastOvertakeAt = now;
+  showItemAlert(`🔥 ${passed.name} 님을 제치고 ${myRank}위!`);
+}
+
+async function acceptRandombox(){
+  heldItem = 'randombox';
+  await update(roomRef(ROOM, 'players', playerId), { item: 'randombox', name: playerName, lastActive: serverNow() });
+  showItemAlert('🎁 랜덤박스로 교체! 사용 버튼을 눌러요');
+  renderItemBar();
+}
+
+async function discardItem(){
+  if(!heldItem) return;
+  if(roundEnded()){ renderItemBar(); return; }
+  heldItem = null;
+  await update(roomRef(ROOM, 'players', playerId), { item: null, name: playerName, lastActive: serverNow() });
+  renderItemBar();
+  showItemAlert(itemsMode === 'nanta' ? '🗑️ 아이템을 버렸어요 — 정답을 맞히면 새로 받아요' : '🗑️ 아이템을 버렸어요 — 3연속 정답하면 새로 받아요');
+}
+
+// 층수 변경은 모두 트랜잭션으로 — 정답 제출·아이템·피격이 거의 동시에 일어나도 서로의 변화를 덮어써 지워버리지 않게
+// fn(현재 층수) → 새 층수. 반환값은 최종 층수.
+async function changeFloor(fn){
+  const res = await runTransaction(roomRef(ROOM, 'players', playerId), (cur)=>{
+    if(!cur) cur = { name: playerName, floor: 0 };   // 로컬 캐시가 비어 있을 때의 첫 호출 — 서버 값이 다르면 자동으로 다시 실행됨
+    cur.floor = Math.max(0, fn(cur.floor || 0));
+    if(!cur.name) cur.name = playerName;
+    cur.lastActive = serverNow();
+    return cur;
+  });
+  const v = res.snapshot.val();
+  return (v && v.floor) || 0;
+}
+function addFloor(n){ return n ? changeFloor(f => f + n) : changeFloor(f => f); }
+
+async function bumpFloor(n){
+  if(roundEnded()) return;   // 게임이 끝난 뒤에는 아이템·방해로 층수가 바뀌지 않음
+  const nf = await addFloor(n);
+  el('floorVal').textContent = nf;
+  if(nf > lastFloor) popFloorBadge();
+  lastFloor = nf;
+}
+
+// '콤보 스파크' 카드 뒤집기: 카드 3장 중 하나를 직접 골라 보상을 받고, 나머지 카드도 뒤집어서 뭐였는지 보여준다.
+// 카드는 항상 서로 다른 숫자 — 대박(10) 등장 여부만 연속 정답 수에 따른 확률로 정하고, 나머지 자리는 1~3 중 겹치지 않게 채운다.
+function openComboSparkPicker(streak, onDone){
+  const bigChance = Math.min(0.5, Math.floor(streak / 2) * 0.1);   // 2연속마다 +10%p, 최대 50%
+  const hasJackpot = Math.random() < bigChance;
+  const smalls = shuffle([1, 2, 3]);
+  const values = shuffle(hasJackpot ? [10, smalls[0], smalls[1]] : smalls);
+  const cardsEl = el('comboCards');
+  cardsEl.innerHTML = values.map((v) => `<button type="button" class="combo-card" data-v="${v}">✨</button>`).join('');
+  el('comboResult').textContent = '';
+  el('comboOverlay').classList.remove('hidden');
+  comboPending = streak;
+  const btns = Array.from(cardsEl.querySelectorAll('.combo-card'));
+  const flip = (btn) => {
+    const v = Number(btn.dataset.v);
+    btn.classList.add('flipped');
+    btn.textContent = v >= 10 ? '💎+10' : `+${v}`;
+  };
+  btns.forEach((btn) => {
+    btn.onclick = () => {
+      btns.forEach((b) => { b.onclick = null; });
+      comboPending = null;
+      const chosenVal = Number(btn.dataset.v);
+      btn.classList.add('chosen');
+      flip(btn);
+      setTimeout(() => {
+        btns.forEach((b) => { if(b !== btn) flip(b); });
+        el('comboResult').textContent = chosenVal >= 10 ? `🎉 대박! +10${unitLabel()} 획득!` : `+${chosenVal}${unitLabel()} 획득`;
+        bumpFloor(chosenVal);
+        showItemAlert(chosenVal >= 10 ? `🎇 콤보 스파크 대박! +10${unitLabel()} 추가!` : `🎇 콤보 스파크! +${chosenVal}${unitLabel()} 추가`);
+      }, 500);
+      setTimeout(() => {
+        el('comboOverlay').classList.add('hidden');
+        onDone();
+      }, 1200);
+    };
+  });
+}
+
+function rerollQuestion(){
+  const pool = currentPool();
+  if(pool.length < 2) return;
+  const prev = currentQid;
+  let guard = 0;
+  do { assignNextQuestion(); guard++; } while(currentQid === prev && guard < 6);
+}
+
+function clearIncomingFx(outcome){
+  el('qbox').classList.remove('fogged', 'shaking', 'beeswarm');
+  el('beeLayer').innerHTML = '';
+  stopScramble();
+  clearTimeout(fogTimer); clearTimeout(iceTimer); clearTimeout(earthquakeTimer); clearTimeout(beeTimer); clearTimeout(waterballoonTimer);
+  mySnailNext = 0;
+  myFogUntil = 0; myIceUntil = 0; myEarthquakeUntil = 0; myBeeUntil = 0; myWaterballoonUntil = 0;
+  // 진행 중인 강탈 방어 창도 해독·천사로 완전히 무효화 — 각 공격자에게 결과 통보
+  myStealDefenses.forEach(d=>{ clearTimeout(d.timer); notifyStealResult(d.attackerId, outcome || 'cure', 0); });
+  myStealDefenses = [];
+  syncStealActive();
+  if(!roundEnded()){ el('answerInput').disabled = false; el('submitBtn').disabled = mineOpen(); }
+}
+
+async function applySelfItem(key){
+  if(key === 'boost'){ myBoost = Math.round(petLong(3000) / 1000); showItemAlert(`⚡ 부스터! 다음 정답 ${myBoost}개 2배`); }
+  else if(key === 'ladder'){ showItemAlert(`🪜 사다리 +2${unitLabel()}!`); await bumpFloor(2); }
+  else if(key === 'rocket'){ showItemAlert(`🚀 로켓 +5${unitLabel()}!`); await bumpFloor(5); }
+  else if(key === 'reroll'){ rerollQuestion(); showItemAlert('🔁 새 문제로 교체!'); }
+  else if(key === 'shield'){ myShield = true; showItemAlert('🛡️ 콤보 방패 장착 — 다음 오답에도 연속 유지'); }
+  else if(key === 'cure'){ clearIncomingFx('cure'); showItemAlert('🍵 해독! 걸려 있던 방해를 풀었어요'); }
+  else if(key === 'angel'){ clearIncomingFx('angel'); showItemAlert('👼 천사! 걸려 있던 방해를 풀었어요'); }
+  // soloFest·vest·clover·mirror·comboSpark·snowball은 tick()이 그리는 자체 카운트다운 배너(festivalBanner 계열)가
+  // 이미 "무슨 효과가 몇 초 남았는지"를 실시간으로 보여주므로, 별도 item-alert 토스트는 띄우지 않는다.
+  // (토스트는 '문제가 바뀔 때까지' 유지되는 방식이라 효과가 먼저 끝나도 안 사라진 것처럼 보이는 문제가 있었음)
+  else if(key === 'soloFest'){
+    const dur = isLastGroup(allPlayers, playerId) ? ITEM_FX_MS.soloFestLast : ITEM_FX_MS.soloFest;
+    mySoloFestUntil = serverNow() + petLong(dur);
+  }
+  else if(key === 'goldenbell'){ myGoldenbellArmed = true; showItemAlert('🎯 골든벨! 다음 정답은 ×3, 틀리면 -2층'); }
+  else if(key === 'jackpot'){ myJackpotArmed = true; showItemAlert(`🎲 인생 한방! 다음 정답 +20${unitLabel()}, 틀리면 -10${unitLabel()}`); }
+  else if(key === 'snowball'){ mySnowballArmed = true; }
+  else if(key === 'vest'){ myVestUntil = serverNow() + petLong(ITEM_FX_MS.vest); }
+  else if(key === 'barrier'){ myShieldUntil = serverNow() + petLong(ITEM_FX_MS.barrier); }
+  else if(key === 'clover'){ myCloverUntil = serverNow() + petLong(ITEM_FX_MS.clover); }
+  else if(key === 'mirror'){
+    const dur = itemsMode === 'nanta' ? ITEM_FX_MS.mirrorNanta : ITEM_FX_MS.mirror;
+    myMirrorUntil = Math.max(serverNow(), myMirrorUntil) + petLong(dur);   // 아직 반사경이 남아있으면 새로 쓴 만큼 이어서 누적
+  }
+  else if(key === 'siren'){   // 반사경과 완전히 동일(이름만 다름)
+    const dur = itemsMode === 'nanta' ? ITEM_FX_MS.sirenNanta : ITEM_FX_MS.siren;
+    mySirenUntil = Math.max(serverNow(), mySirenUntil) + petLong(dur);
+  }
+  else if(key === 'comboSpark'){
+    const dur = isLastGroup(allPlayers, playerId) ? ITEM_FX_MS.comboSparkLast : ITEM_FX_MS.comboSpark;
+    myComboSparkUntil = serverNow() + petLong(dur);
+  }
+  else if(key === 'roulette'){
+    const d = Math.floor(Math.random() * 8) + 1;   // +1 ~ +8
+    showItemAlert(d >= 7 ? `🎰 룰렛! +${d}${unitLabel()} 대박 잭팟! 🎉` : `🎰 룰렛! +${d}${unitLabel()}!`);
+    await bumpFloor(d);
+  }
+  else if(key === 'lottery'){
+    const d = rollLottery();   // +3 ~ +10 (+10은 4%)
+    showItemAlert(d >= 10 ? `🎫 복권 1등 당첨!! +${d}${unitLabel()} 🎉🎉` : d >= 8 ? `🎫 복권 대박! +${d}${unitLabel()} 🎉` : `🎫 복권 당첨! +${d}${unitLabel()}`);
+    await bumpFloor(d);
+  }
+  else if(key === 'undo'){ await applyUndo(); }
+}
+
+async function applyUndo(){
+  const pRef = roomRef(ROOM, 'players', playerId);
+  const snap = await get(pRef);
+  const cur = snap.val() || {};
+  const nw = Math.max(0, (cur.wrong || 0) - 1);
+  await update(pRef, { wrong: nw, streak: myUndoStreak, name: cur.name || playerName, lastActive: serverNow() });
+  const nf = await addFloor(myUndoFloorDelta);
+  el('floorVal').textContent = nf;
+  lastFloor = nf;
+  el('streakVal').textContent = myUndoStreak >= 2 ? `🔥 ${myUndoStreak}연속 정답!` : '';
+  myUndoAvailable = false; myUndoFloorDelta = 0;
+  showItemAlert('🪃 방금 오답을 없던 일로! 연속 복구 ✨');
+}
+
+async function useItem(){
+  if(!heldItem) return;
+  // 라운드가 끝난 뒤에는 아이템을 쓸 수 없음 — 종료 후 층수·순위가 바뀌지 않도록
+  if(roundState.status !== 'running' || roundEnded()){ renderItemBar(); showItemAlert('게임이 끝나서 아이템을 쓸 수 없어요'); return; }
+  const key = heldItem;
+  const it = ITEMS[key];
+  if(!it){ heldItem = null; renderItemBar(); return; }
+  // 문제가 화면에 없을 때 리롤/골든벨을 쓰면 낭비되므로 소모하지 않고 되돌린다
+  if((key === 'reroll' || key === 'goldenbell' || key === 'jackpot' || key === 'snowball') && !(currentQuestion && currentQid)){
+    renderItemBar();
+    showItemAlert('문제가 나온 뒤에 사용하세요');
+    return;
+  }
+  // '되돌리기'는 방금 틀린 직후에만 — 되돌릴 게 없으면 소모하지 않는다
+  if(key === 'undo' && !myUndoAvailable){
+    renderItemBar();
+    showItemAlert('🪃 되돌릴 오답이 없어요 (문제를 틀린 직후에 쓰세요)');
+    return;
+  }
+  // '랜덤박스': 다른 아이템 하나를 즉석에서 뽑아 바로 발동
+  if(key === 'randombox'){
+    heldItem = null;
+    await update(roomRef(ROOM, 'players', playerId), { item: null, name: playerName, lastActive: serverNow() });
+    const rolled = rollItem(itemRollOpts());
+    if(!rolled){ renderItemBar(); showItemAlert('🎁 랜덤박스가 비었어요…'); return; }
+    heldItem = rolled;
+    // 뽑힌 아이템을 DB에도 저장 — 바로 못 쓰는 경우(되돌릴 오답 없음·상대 무적 등)엔 아이템이 그대로 남아야 하는데,
+    // 저장하지 않으면 다음 플레이어 노드 갱신 때 item:null로 덮여 사라져 버림
+    await update(roomRef(ROOM, 'players', playerId), { item: rolled, name: playerName, lastActive: serverNow() });
+    renderItemBar();
+    showItemAlert(`🎁 랜덤박스 → ${ITEMS[rolled].emoji} ${ITEMS[rolled].name}!`);
+    return useItem();
+  }
+  const pRef = roomRef(ROOM, 'players', playerId);
+
+  // 방해 아이템: 상위권은 사용 불가 → 사다리로 전환. 접전이면 대상 없음 → 사다리로 전환.
+  if(it.kind === 'attack'){
+    // 팀전: '선두권 견제' 아이템은 내 팀이 아닌 '선두 상대 팀 전원'에게 적용
+    if(roundState.team_mode){
+      const targetTeam = pickTargetTeam(allPlayers, myTeam);
+      if(!targetTeam){
+        heldItem = null; await update(pRef, { item: null, name: playerName, lastActive: serverNow() });
+        renderItemBar();
+        showItemAlert('상대 팀이 없어 견제 대신 🪜 사다리!');
+        return applySelfItem('ladder');
+      }
+      // 미끄럼틀·강탈·바나나·지뢰는 상대 팀 전원이 아니라 그 팀 1등에게만 적용 — 아이템 소모 전에 먼저 대상을 구한다
+      let topMemberId = null;
+      if(key === 'slide' || key === 'steal' || key === 'banana' || key === 'mine'){
+        const topMember = rankedPlayers(allPlayers.filter(p=> p.team === targetTeam && !isOffline(p)))[0];   // 연결 끊긴 학생은 건너뜀
+        if(topMember) topMemberId = topMember.id;
+        // 이미 다른 학생에게 강탈당해 방어 창이 열려 있는 상대는 또 강탈할 수 없음(아이템은 소모하지 않고 되돌림)
+        if(key === 'steal' && topMember && topMember.stealActive){
+          renderItemBar();
+          showItemAlert('🥷 상대가 이미 강탈당한 상태라 지금은 쓸 수 없어요');
+          return;
+        }
+      }
+      if(topMemberId){
+        const topMember = allPlayers.find(p=> p.id === topMemberId);
+        if(topMember && topMember.immuneUntil && serverNow() < topMember.immuneUntil){
+          // 무적인 상대에게 쓰면 효과 없이 아이템만 사라진다
+          heldItem = null; await update(pRef, { item: null, name: playerName, lastActive: serverNow() });
+          renderItemBar();
+          showItemAlert('🛡️ 상대방이 무적 상태라 아이템이 튕겨 나가 사라졌어요');
+          return;
+        }
+      }
+      heldItem = null;
+      await update(pRef, { item: null, name: playerName, lastActive: serverNow() });
+      const evt = {
+        type: key, by: playerId, byName: playerName,
+        targetTeam, byTeam: myTeam || null, at: serverNow()
+      };
+      if(topMemberId) evt.target = topMemberId;
+      await push(roomRef(ROOM, 'item_events'), evt);
+      renderItemBar();
+      const tgtInfo = teamInfo(targetTeam);
+      if(key === 'steal'){
+        myStealAttackUntil = serverNow() + ITEM_FX_MS.stealDefenseMs;   // 내가 얻는 층수는 steal_result 이벤트로 결과가 정해진 뒤에 반영됨(개인전과 동일)
+      } else if(key === 'slide'){
+        showItemAlert(`⬇️ 미끄럼틀 → ${tgtInfo ? tgtInfo.label : '상대 팀'} 1등에게 발사!`);
+      } else if(key === 'banana'){
+        showItemAlert(`🍌 바나나 → ${tgtInfo ? tgtInfo.label : '상대 팀'} 1등에게 던짐!`);
+      } else if(key === 'mine'){
+        showItemAlert(`💣 지뢰 → ${tgtInfo ? tgtInfo.label : '상대 팀'} 1등에게 설치!`);
+      } else {
+        showItemAlert(`${it.emoji} ${it.name} → ${tgtInfo ? tgtInfo.label : '상대 팀'} 전원에게 발사!`);
+      }
+      return;
+    }
+    const nanta = itemsMode === 'nanta';
+    const rivalMode = rivalRound();
+    let target = null;
+    if(rivalMode){
+      // 라이벌전: 등수와 관계없이 방해는 오직 내 라이벌에게만 (라이벌이 없거나 나갔거나 연결이 끊기면 사다리로 전환)
+      const rid = (roundState.rivals || {})[playerId];
+      const rival = rid ? allPlayers.find(p => p.id === rid && !isOffline(p)) : null;
+      if(rival) target = { ...rival, rank: rankedPlayers(allPlayers).findIndex(p => p.id === rival.id) + 1 };
+    } else {
+      // 난타전은 1등도 저격 가능 (나보다 위가 없으면 나 빼고 아무나) — 상위권이라고 막지 않는다
+      if(!nanta && inTopGroup(allPlayers, playerId)){
+        heldItem = null; await update(pRef, { item: null, name: playerName, lastActive: serverNow() });
+        renderItemBar();
+        showItemAlert('선두라서 방해 대신 🪜 사다리!');
+        return applySelfItem('ladder');
+      }
+      const atkCandidates = attackCandidates(allPlayers, playerId, itemsMode === 'spicy', nanta);
+      // 내가 1등이면 견제는 무조건 2등에게 — 후보 목록은 랭킹 순이라 내가 1등일 때 후보[0]이 항상 2등
+      const myAtkRank = rankedPlayers(allPlayers).findIndex(p => p.id === playerId) + 1;
+      target = myAtkRank === 1 ? (atkCandidates[0] || null) : pickAttackTarget(atkCandidates, nanta);
+    }
+    if(!target){
+      heldItem = null; await update(pRef, { item: null, name: playerName, lastActive: serverNow() });
+      renderItemBar();
+      showItemAlert(rivalMode ? '라이벌이 없어 견제 대신 🪜 사다리!' : '겨눌 상대가 없어 견제 대신 🪜 사다리!');
+      return applySelfItem('ladder');
+    }
+    // 이미 다른 학생에게 강탈당해 방어 창이 열려 있는 상대는 또 강탈할 수 없음(아이템은 소모하지 않고 되돌림)
+    if(key === 'steal' && target.stealActive){
+      renderItemBar();
+      showItemAlert('🥷 상대가 이미 강탈당한 상태라 지금은 쓸 수 없어요');
+      return;
+    }
+    if(target.immuneUntil && serverNow() < target.immuneUntil){
+      // 무적인 상대에게 쓰면 효과 없이 아이템만 사라진다
+      heldItem = null; await update(pRef, { item: null, name: playerName, lastActive: serverNow() });
+      renderItemBar();
+      showItemAlert('🛡️ 상대방이 무적 상태라 아이템이 튕겨 나가 사라졌어요');
+      return;
+    }
+    heldItem = null;
+    await update(pRef, { item: null, name: playerName, lastActive: serverNow() });
+    await push(roomRef(ROOM, 'item_events'), {
+      type: key, by: playerId, byName: playerName,
+      target: target.id, targetRank: target.rank, at: serverNow(),
+      ...(rivalMode ? { rival: true } : {})   // 전광판이 '선두권' 대신 '라이벌'로 표시
+    });
+    renderItemBar();
+    const tgtLabel = rivalMode ? `라이벌 ${target.name || ''}` : nanta ? (target.name || '상대') : '선두권';
+    if(key === 'steal'){
+      myStealAttackUntil = serverNow() + ITEM_FX_MS.stealDefenseMs;   // 내가 얻는 층수는 steal_result 이벤트로 결과가 정해진 뒤에 반영됨
+    } else if(key === 'mine'){
+      showItemAlert(`💣 지뢰 → ${tgtLabel}에게 설치!`);
+    } else if(key === 'banana'){
+      showItemAlert(`🍌 바나나 → ${tgtLabel}에게 던짐!`);
+    } else {
+      showItemAlert(`${it.emoji} ${it.name} → ${tgtLabel}에게 발사!`);
+    }
+    return;
+  }
+
+  // 전체 이벤트: 효과는 item_events 핸들러가 모두(나 포함)에게 적용
+  // (팀전에서 '축제'는 handleItemEvents에서 byTeam으로 걸러 같은 팀에게만 적용)
+  if(it.kind === 'global'){
+    heldItem = null;
+    await update(pRef, { item: null, name: playerName, lastActive: serverNow() });
+    await push(roomRef(ROOM, 'item_events'), { type: key, by: playerId, byName: playerName, byTeam: myTeam || null, at: serverNow() });
+    renderItemBar();
+    return;
+  }
+
+  // 자기 강화 / 방어 / 방구석 축제
+  heldItem = null;
+  await update(pRef, { item: null, name: playerName, lastActive: serverNow() });
+  // '방구석 축제'는 몰래 쓰는 게 핵심이라 전광판에 알리지 않는다
+  if(key !== 'soloFest'){
+    await push(roomRef(ROOM, 'item_events'), { type: key, by: playerId, byName: playerName, at: serverNow() });
+  }
+  renderItemBar();
+  applySelfItem(key);
+}
+
+function handleItemEvents(obj){
+  const now = serverNow();
+  // 게임이 진행 중이 아니거나(끝남·라운드 정보 수신 전), 이번 라운드 준비(tick의 초기화·새로고침 복원)가
+  // 아직이면 처리하지 않고 '안 본 이벤트'로 남겨 둔다 — 준비가 끝나면 tick이 다시 불러 처리한다.
+  // (새로고침 직후 라운드 정보보다 이벤트가 먼저 도착해도 그 사이 맞은 공격이 사라지지 않게)
+  if(roundState.status !== 'running' || roundEnded() || lastSeenToken !== roundState.token) return;
+  Object.entries(obj).forEach(([k, e])=>{
+    if(seenItemEvents.has(k)) return;
+    seenItemEvents.set(k, (e && e.at) || now);
+    if(!e || !e.at || now - e.at > 12000) return;  // 오래된 이벤트(재접속 등)는 무시
+    // 교사가 뿌린 '랜덤박스': 아이템이 없으면 바로 지급, 이미 있으면 교체 여부를 물어본다
+    if(e.type === 'randombox_offer'){
+      if(!itemsOn() || roundState.status !== 'running' || roundEnded()) return;
+      if(!heldItem){
+        heldItem = 'randombox';
+        update(roomRef(ROOM, 'players', playerId), { item: 'randombox', name: playerName, lastActive: serverNow() });
+        showItemAlert('🎁 선생님이 랜덤박스를 줬어요! 사용 버튼을 눌러요');
+        renderItemBar();
+      } else if(heldItem !== 'randombox'){
+        randomboxOfferPending = true;
+        showItemAlert('🎁 선생님이 랜덤박스를 나눠줬어요 — 바꿀지 골라요');
+        renderItemBar();
+      }
+      return;
+    }
+    // 선생님이 이 학생에게만 몰래 준 랜덤박스 — 안내 팝업 없이 아이템 칸에만 조용히 넣는다
+    // (이미 아이템이 있으면 아이템 칸에 '바꾸기/유지' 선택만 뜬다)
+    if(e.type === 'randombox_gift'){
+      if(e.target !== playerId || !itemsOn()) return;
+      if(!heldItem){
+        heldItem = 'randombox';
+        update(roomRef(ROOM, 'players', playerId), { item: 'randombox', name: playerName, lastActive: serverNow() });
+      } else if(heldItem !== 'randombox'){
+        randomboxOfferPending = true;
+      }
+      renderItemBar();
+      return;
+    }
+    // 강탈 공격 결과 통보: 공격자에게만 성공/방어 여부를 알려준다
+    if(e.type === 'steal_result'){
+      if(e.target !== playerId) return;
+      myStealAttackUntil = 0;
+      // 쉴드·반사경·사이렌·무적에 막힌 경우 — 층수 변화 없이 막힌 이유만 알려준다
+      const blockedMsg = {
+        shield: '🔰 상대의 쉴드 때문에 강탈에 실패했어요…',
+        mirror: '🪞 강탈이 나에게 되돌아와요!',
+        siren:  '🚨 강탈이 나에게 되돌아와요!',
+        immune: '🛡️ 상대가 무적 상태라 강탈에 실패했어요…',
+        pet:    '🐾 상대의 펫이 강탈을 막았어요…'
+      }[e.outcome];
+      if(blockedMsg){ showItemAlert(blockedMsg); return; }
+      if(e.outcome === 'cure'){
+        showItemAlert('🍵 상대가 해독으로 강탈을 완전히 막았어요…');
+      } else if(e.outcome === 'angel'){
+        showItemAlert('👼 상대가 천사로 강탈을 완전히 막았어요…');
+      } else if(e.outcome === 'defended'){
+        showItemAlert(`😅 상대가 막았어요! ${e.amt}${unitLabel()}밖에 못 빼앗았어요`);
+      } else {
+        showItemAlert(`🥷💰 강탈 성공! ${e.amt}${unitLabel()} 빼앗아왔어요!`);
+      }
+      bumpFloor(e.amt);
+      return;
+    }
+    if(e.type === 'pet_guard') return;   // 🐾 펫 수호 알림은 전광판 전용
+    // 지뢰 결과 통보: 상대가 카드를 고른 뒤 설치자에게만 성공/실패 여부를 알려준다
+    if(e.type === 'mine_result'){
+      if(e.target !== playerId) return;
+      showItemAlert(e.survived ? '💣 지뢰 설치가 실패했습니다…' : '💣 지뢰 설치가 성공하였습니다!');
+      return;
+    }
+    // 전체에 영향을 주는 아이템 → 모든 학생에게 "누가 무엇을 써서 어떤 효과" 안내
+    const evItem = ITEMS[e.type];
+    if(evItem && evItem.kind === 'global'){
+      const who = e.byName || '누군가';
+      if(e.type === 'festival'){
+        // 팀전에서는 축제를 쓴 학생과 같은 팀에게만 2배 적용
+        if(roundState.team_mode && (!e.byTeam || e.byTeam !== myTeam)) return;
+        festivalUntil = e.at + ITEM_FX_MS.festival;
+        festivalBy = who;   // 축제는 itemAlert 대신 festivalBanner가 남은 시간과 함께 계속 표시
+      } else if(e.type === 'anthem'){
+        // 팀 응원가: 쓴 학생과 같은 팀에게만 '다음 정답 1개 2배'
+        if(!e.byTeam || e.byTeam !== myTeam) return;
+        myAnthemNext = 1;
+        showItemAlert(`📣 ${who} 님의 응원가! 다음 정답 2배 🔥`);
+      } else {
+        showItemAlert(`${evItem.emoji} ${who} 님이 '${evItem.name}' 사용!`);
+      }
+      return;
+    }
+    // 방해: 개인전은 나를 노린 것만, 팀전은 우리 팀을 노린 것만
+    // (반사경으로 되돌아온 공격 e.reflected는 개인 대상이므로 팀전에서도 target으로 판정)
+    if(roundState.team_mode){
+      if(e.reflected && e.target){ if(e.target !== playerId) return; }
+      // 미끄럼틀·강탈은 상대 팀 1등만 대상 (e.target 지정)
+      else if((e.type === 'slide' || e.type === 'steal' || e.type === 'banana' || e.type === 'mine') && e.target){ if(e.target !== playerId) return; }
+      else if(!e.targetTeam || e.targetTeam !== myTeam) return;
+    } else if(e.target !== playerId) return;
+    // '쉴드' 활성 중이면 반사된 공격을 포함해 어떤 방해든 그냥 사라진다 — 공격자 쪽 아이템은 이미 소모된 채로 돌아오지 않는다
+    // 강탈을 막으면 공격자에게 막힌 이유를 알려준다 (반사돼 되돌아온 강탈은 공격자가 없으므로 제외)
+    const tellStealBlocked = (why) => { if(e.type === 'steal' && !e.reflected) notifyStealResult(e.by, why, 0); };
+    if(now < myShieldUntil){
+      tellStealBlocked('shield');
+      showItemAlert('🔰 쉴드로 막아냈다!');
+      return;
+    }
+    // '반사경'·'사이렌' 활성 중이면 아직 반사 안 된 공격을 쏜 사람에게 그대로 되돌린다
+    if(now < myMirrorUntil && !e.reflected){
+      myMirrorUntil = 0;
+      tellStealBlocked('mirror');
+      push(roomRef(ROOM, 'item_events'), { type: e.type, by: playerId, byName: playerName, target: e.by, reflected: true, at: now });
+      showItemAlert('🪞 반사! 공격을 쏜 사람에게 되돌려보냈다');
+      return;
+    }
+    if(now < mySirenUntil && !e.reflected){
+      mySirenUntil = 0;
+      tellStealBlocked('siren');
+      push(roomRef(ROOM, 'item_events'), { type: e.type, by: playerId, byName: playerName, target: e.by, reflected: true, at: now });
+      showItemAlert('🚨 사이렌! 공격을 쏜 사람에게 되돌려보냈다');
+      return;
+    }
+    if(now < myImmuneUntil){
+      // 무적은 막아도 소멸하지 않는다 — 무적이 끝날 때까지 모든 방해를 계속 막는다
+      tellStealBlocked('immune');
+      showItemAlert('🛡️ 무적 상태로 방해를 막아냈다!');
+      return;
+    }
+    // 🐾 펫 '수호': 한 판에 정해진 횟수만큼 방해를 막는다
+    // 단, 내가 쏜 공격이 반사경·사이렌에 되돌아온 것(e.reflected)은 못 막는다 — 수호 횟수도 줄지 않는다
+    const petG = petAbIs('guard');
+    if(petG && petGuardUsed < petG.v && !e.reflected){
+      petGuardUsed++;
+      tellStealBlocked('pet');
+      showItemAlert(`🐾 ${petG.petName} 덕분에 방해를 막았어요! (남은 ${petG.v - petGuardUsed}번)`);
+      // 대형 전광판에도 알린다 (전광판 전용 이벤트 — 학생 화면은 무시)
+      push(roomRef(ROOM, 'item_events'), { type: 'pet_guard', victim: playerId, victimName: playerName, petName: petG.petName || '', left: petG.v - petGuardUsed, total: petG.v, attack: e.type, by: e.by || null, byName: e.byName || '', at: serverNow() });
+      return;
+    }
+    // 무적은 맞은 순간부터 — 시간형 방해(안개·얼음·물풍선·지진·벌떼)는 4초, 즉시형(미끄럼틀·강탈 등)은 2초. 시간형이 걸려 있어도 4초가 지나면 다른 방해가 겹칠 수 있다
+    const timedFx = ['fog', 'ice', 'waterballoon', 'earthquake', 'bee'].includes(e.type);
+    myImmuneUntil = now + (timedFx ? ITEM_FX_MS.immunityTimed : ITEM_FX_MS.immunity);
+    update(roomRef(ROOM, 'players', playerId), { immuneUntil: myImmuneUntil });   // 공격자가 무적 여부를 미리 볼 수 있게 동기화
+    roundHits++;
+    applyIncomingFx(e.type, e.by, !!e.reflected);
+  });
+}
+
+function notifyStealResult(attackerId, outcome, amt){
+  if(!attackerId) return;
+  push(roomRef(ROOM, 'item_events'), { type: 'steal_result', target: attackerId, outcome, amt, victim: playerId, victimName: playerName, at: serverNow() });
+}
+
+function notifyMineResult(attackerId, survived){
+  if(!attackerId) return;
+  push(roomRef(ROOM, 'item_events'), { type: 'mine_result', target: attackerId, survived, at: serverNow() });
+}
+
+// 💣 지뢰: 카드 3장 중 1장만 생존, 나머지 2장은 -1~-4층 중 무작위(중복 가능)로 배정.
+// 콤보 스파크 카드 뒤집기와 같은 방식으로 클라이언트에서 직접 뽑되, 상대(설치자)에게는 결과만 통보한다.
+function openMineOverlay(attackerId, mineLabel){
+  const survivorIdx = Math.floor(Math.random() * 3);
+  const cards = [0, 1, 2].map(i => i === survivorIdx ? { survive: true } : { survive: false, amt: Math.floor(Math.random() * 4) + 1 });
+  const cardsEl = el('mineCards');
+  el('mineTitle').textContent = `💣 ${mineLabel}! 카드를 한 장 골라보세요`;
+  cardsEl.innerHTML = cards.map((c, i) => `<button type="button" class="combo-card" data-i="${i}" data-key="${i+1}">💣</button>`).join('');
+  el('mineResult').textContent = '';
+  el('mineOverlay').classList.remove('hidden');
+  minePending = { attackerId: attackerId || null, label: mineLabel };
+  el('submitBtn').disabled = true;   // 카드를 고르기 전에는 제출 불가
+  const btns = Array.from(cardsEl.querySelectorAll('.combo-card'));
+  const reveal = (btn, c) => {
+    btn.classList.add('flipped');
+    btn.textContent = c.survive ? '🍀' : '💥';
+  };
+  btns.forEach((btn, i) => {
+    btn.onclick = () => {
+      btns.forEach((b) => { b.onclick = null; });
+      minePending = null;
+      const c = cards[i];
+      btn.classList.add('chosen');
+      reveal(btn, c);
+      setTimeout(() => {
+        btns.forEach((b, j) => { if(j !== i) reveal(b, cards[j]); });
+        if(c.survive){
+          el('mineResult').textContent = '🍀 생존하였습니다!';
+          showItemAlert('🍀 지뢰밭에서 생존하였습니다!');
+        } else {
+          el('mineResult').textContent = `💥 지뢰를 밟았다! -${c.amt}${unitLabel()}`;
+          showItemAlert(`💥 지뢰를 밟았다! -${c.amt}${unitLabel()}`);
+          bumpFloor(-c.amt);
+        }
+        if(!roundEnded()) notifyMineResult(attackerId, c.survive);
+      }, 500);
+      setTimeout(() => {
+        el('mineOverlay').classList.add('hidden');
+        if(!roundEnded()) el('submitBtn').disabled = isFrozen();
+      }, 950);
+    };
+  });
+}
+
+// 강탈 방어 창이 하나라도 열려 있는지를 내 플레이어 레코드에 동기화 — 다른 학생이 나를
+// 다시 강탈하려 할 때(useItem) 미리 걸러내서 "이미 강탈당한 상태" 안내로 막을 수 있게 함
+function syncStealActive(){
+  update(roomRef(ROOM, 'players', playerId), { stealActive: myStealDefenses.length > 0 });
+}
+
+// 강탈 방어 창 하나를 등록하고 마감(deadline)에 방어 실패를 처리하는 타이머를 건다 (새로고침 뒤 복원에도 사용)
+function armStealDefense(entry){
+  entry.timer = setTimeout(()=>{
+    myStealDefenses = myStealDefenses.filter(d => d !== entry);
+    syncStealActive();
+    if(roundEnded()) return;   // 게임이 끝났으면 강탈 결과도 반영하지 않음
+    bumpFloor(-entry.amt);
+    showItemAlert(`😭 방어 실패! -${entry.amt}${unitLabel()} 당했다`);
+    notifyStealResult(entry.attackerId, 'success', entry.amt);
+  }, Math.max(0, entry.deadline - serverNow()));
+  myStealDefenses.push(entry);
+}
+
+// 다음 문제를 기다리는 동안(또는 새로고침 직후) 맞은 강탈은 새로 나온 문제를 맞혀야 방어되도록 연결
+function bindPendingStealDefenses(qid){
+  myStealDefenses.forEach(d => { if(d.qid == null) d.qid = qid; });
+}
+
+// fog·ice·waterballoon·earthquake·bee는 durOverride(ms)가 있으면 그만큼만 건다 — 새로고침 뒤 남은 시간 복원용
+function applyIncomingFx(type, attackerId, reflected, durOverride){
+  const spicy = itemsMode === 'spicy' || itemsMode === 'nanta';   // 난타전도 방해 효과는 세게(매운맛과 동일)
+  const stealVerb = reflected ? '반사당한 강탈' : '강탈당했다';
+  // fog·ice는 debuff-banner(fogBanner/iceBanner)가 이미 남은 시간과 함께 계속 표시하므로
+  // item-alert 토스트는 따로 띄우지 않는다 (안 그러면 알림이 2개씩 뜸)
+  if(type === 'fog'){
+    const box = el('qbox');
+    const dur = durOverride || petShort(itemsMode === 'nanta' ? ITEM_FX_MS.fogNanta : spicy ? ITEM_FX_MS.fogSpicy : ITEM_FX_MS.fog);
+    el('fogLabel').textContent = reflected ? '반사당한 안개' : '안개';
+    box.classList.add('fogged');
+    myFogUntil = serverNow() + dur;
+    clearTimeout(fogTimer);
+    fogTimer = setTimeout(()=>{
+      box.classList.remove('fogged');
+      myFogUntil = 0;
+    }, dur);
+  } else if(type === 'ice'){
+    const dur = durOverride || petShort(itemsMode === 'nanta' ? ITEM_FX_MS.iceNanta : spicy ? ITEM_FX_MS.iceSpicy : ITEM_FX_MS.ice);
+    el('iceLabel').textContent = reflected ? '반사당한 얼음' : '얼음';
+    myIceUntil = serverNow() + dur;
+    el('submitBtn').disabled = true;   // 입력은 그대로 두고 제출만 막음
+    clearTimeout(iceTimer);
+    iceTimer = setTimeout(()=>{
+      myIceUntil = 0;
+      if(!roundEnded() && !isFrozen()){ el('answerInput').disabled = false; el('submitBtn').disabled = mineOpen(); }
+    }, dur);
+  } else if(type === 'waterballoon'){   // 얼음과 완전히 동일한 효과(이름·멘트만 다름)
+    const dur = durOverride || petShort(itemsMode === 'nanta' ? ITEM_FX_MS.waterballoonNanta : spicy ? ITEM_FX_MS.waterballoonSpicy : ITEM_FX_MS.waterballoon);
+    el('waterballoonLabel').textContent = reflected ? '반사당한 물풍선' : '물풍선';
+    myWaterballoonUntil = serverNow() + dur;
+    el('submitBtn').disabled = true;   // 입력은 그대로 두고 제출만 막음
+    clearTimeout(waterballoonTimer);
+    waterballoonTimer = setTimeout(()=>{
+      myWaterballoonUntil = 0;
+      if(!roundEnded() && !isFrozen()){ el('answerInput').disabled = false; el('submitBtn').disabled = mineOpen(); }
+    }, dur);
+  } else if(type === 'earthquake'){
+    const box = el('qbox');
+    const dur = durOverride || petShort(itemsMode === 'nanta' ? ITEM_FX_MS.earthquakeNanta : spicy ? ITEM_FX_MS.earthquakeSpicy : ITEM_FX_MS.earthquake);
+    el('earthquakeLabel').textContent = reflected ? '반사당한 지진' : '지진';
+    box.classList.add('shaking');
+    startScramble();
+    myEarthquakeUntil = serverNow() + dur;
+    clearTimeout(earthquakeTimer);
+    earthquakeTimer = setTimeout(()=>{
+      box.classList.remove('shaking');
+      stopScramble();
+      myEarthquakeUntil = 0;
+    }, dur);
+  } else if(type === 'bee'){
+    const box = el('qbox');
+    const dur = durOverride || petShort(itemsMode === 'nanta' ? ITEM_FX_MS.beeNanta : spicy ? ITEM_FX_MS.beeSpicy : ITEM_FX_MS.bee);
+    el('beeLabel').textContent = reflected ? '반사당한 벌떼' : '벌떼';
+    // 휴대폰(터치 기기·좁은 화면)은 벌집 가림막 + 벌 18마리로 렉을 막고, PC는 원래대로 벌 900마리
+    const lowPower = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || window.innerWidth < 700;
+    spawnBeeSwarm(el('beeLayer'), lowPower ? 18 : 900, lowPower);
+    box.classList.add('beeswarm');
+    myBeeUntil = serverNow() + dur;
+    clearTimeout(beeTimer);
+    beeTimer = setTimeout(()=>{
+      box.classList.remove('beeswarm');
+      el('beeLayer').innerHTML = '';
+      myBeeUntil = 0;
+    }, dur);
+  } else if(type === 'snail'){
+    mySnailNext = 2;
+    const snailLabel = reflected ? '반사당한 느림보' : '느림보';
+    showItemAlert(`🐌 ${snailLabel}! 다음 정답 2번은 무조건 +1${unitLabel()}만`);
+  } else if(type === 'slide'){
+    const slideLabel = reflected ? '반사당한 미끄럼틀' : '미끄럼틀';
+    slideDown(slideLabel);
+  } else if(type === 'steal'){
+    const amt = roundState.team_mode ? 3 : ITEM_FX_MS.stealAmt;   // 개인전은 방어 실패 시 -5층, 팀전은 상대 팀 1등만 -3층 (둘 다 7초 방어 창 적용)
+    if(currentQid || submitBusy){
+      // 짧은 시간에 여러 명에게 저격당할 수 있어(주로 난타전) 방어 창을 배열에 각자 독립적으로 담는다.
+      // 답을 내고 다음 문제를 기다리는 중(submitBusy)에 맞으면 지금 문제는 이미 풀었으므로,
+      // 방어 대상을 '다음에 나올 문제'로 미뤄 둔다(qid=null → renderQuestion에서 연결)
+      const entry = { amt, qid: submitBusy ? null : currentQid, deadline: serverNow() + ITEM_FX_MS.stealDefenseMs, attackerId, timer: null };
+      armStealDefense(entry);
+      syncStealActive();
+    } else {
+      notifyStealResult(attackerId, 'success', amt);
+      showItemAlert(`🥷💦 ${stealVerb}! -${amt}${unitLabel()}`);
+      bumpFloor(-amt);
+    }
+  } else if(type === 'banana'){
+    const bananaLabel = reflected ? '반사당한 바나나' : '바나나';
+    showItemAlert(`🍌 으악! ${bananaLabel}를 밟았다! -2${unitLabel()}`);
+    bumpFloor(-2);
+  } else if(type === 'mine'){
+    const mineLabel = reflected ? '반사당한 지뢰' : '지뢰';
+    openMineOverlay(attackerId, mineLabel);
+  }
+}
+
+async function slideDown(label){
+  if(roundEnded()) return;   // 게임이 끝난 뒤에는 층수가 바뀌지 않음
+  const drop = 3;   // 모든 모드·팀전 공통 -3층, 보호 없이 0층까지
+  let actualDrop = 0;
+  const nf = await changeFloor(f => {
+    const v = Math.max(f - drop, 0);
+    actualDrop = f - v;
+    return v;
+  });
+  el('floorVal').textContent = nf;
+  lastFloor = nf;
+  showItemAlert(`⬇️ ${label || '미끄럼틀'}! -${actualDrop}${unitLabel()} 밀렸어요`);
+}
+
+let joinedAlready = false;
+
+// ── 선생님과 쪽지 (혼자 연습과 같은 messages/<방>/<학년-반>/<이름> 경로를 쓴다) ──
+// 대화창이 닫혀 있을 때 선생님 쪽지가 오면 게임을 가리지 않도록 팝업 대신 '💬 쪽지' 버튼만 반짝이며 숫자를 올린다.
+let chatPanelOpen = false;
+let chatMsgs = {};
+let chatSeenKeys = null;
+let chatUnsubs = [];
+let chatPath = null;          // { cls, name } — 지금 구독 중인 대화
+let pendingAdminMsgKeys = [];
+function startChat(){
+  const cls = classKey();
+  if(!cls || !playerName) return;
+  if(chatPath && chatPath.cls === cls && chatPath.name === playerName) return;
+  stopChat();
+  const myPath = chatPath = { cls, name: playerName };
+  el('msgOpenBtn').classList.remove('hidden');
+  const cRef = chatRef(BASE_ROOM, cls, playerName);
+  chatSeenKeys = new Set();
+  chatMsgs = {};
+  get(cRef).then(snap => {
+    if(chatPath !== myPath) return;
+    snap.forEach(ms => {
+      chatSeenKeys.add(ms.key);
+      const m = ms.val();
+      chatMsgs[ms.key] = m;
+      if(m && m.from === 'admin' && !m.read) pendingAdminMsgKeys.push(ms.key);   // 참여 전에 와 있던 안 읽은 쪽지도 표시
+    });
+    updateMsgBadge();
+  }).catch(()=>{}).finally(() => {
+    if(chatPath !== myPath) return;
+    chatUnsubs.push(onChildAdded(cRef, (ms) => {
+      if(!chatSeenKeys || chatSeenKeys.has(ms.key)) return;
+      chatSeenKeys.add(ms.key);
+      const m = ms.val();
+      if(!m) return;
+      chatMsgs[ms.key] = m;
+      if(m.from === 'admin'){
+        if(chatPanelOpen) update(ref(db, `messages/${BASE_ROOM}/${cls}/${myPath.name}/${ms.key}`), { read: true }).catch(()=>{});
+        else { pendingAdminMsgKeys.push(ms.key); updateMsgBadge(); showMsgNotice(); }
+      }
+      if(chatPanelOpen) renderChatPanel();
+    }));
+    chatUnsubs.push(onChildChanged(cRef, (ms) => {
+      const m = ms.val();
+      if(!m) return;
+      chatMsgs[ms.key] = m;
+      if(chatPanelOpen) renderChatPanel();
+    }));
+  });
+}
+function stopChat(){
+  chatUnsubs.forEach(u => { try{ u(); }catch(_e){} });
+  chatUnsubs = [];
+  chatPath = null; chatSeenKeys = null; chatMsgs = {}; pendingAdminMsgKeys = [];
+  chatPanelOpen = false;
+  el('chatPanel').classList.add('hidden');
+  el('msgOpenBtn').classList.add('hidden');
+  updateMsgBadge();
+}
+// 선생님 쪽지가 오면 화면 위에 "업데이트 새로고침" 안내처럼 알림 바를 띄운다 (확인을 누르면 대화창이 열리고 바는 사라짐)
+function showMsgNotice(){
+  if(document.getElementById('msgNoticeBar')) return;
+  // 새 버전 안내(update-notice.js)와 같은 모양의 하단 알림 — Shadow DOM으로 만들어 페이지 CSS와 섞이지 않게 한다
+  const host = document.createElement('div');
+  host.id = 'msgNoticeBar';
+  host.setAttribute('role', 'status');
+  host.style.cssText = 'position:fixed; left:0; right:0; bottom:calc(12px + env(safe-area-inset-bottom, 0px)); z-index:2147482900; display:flex; justify-content:center; margin:0; padding:0; pointer-events:none;';
+  const root = host.attachShadow ? host.attachShadow({ mode:'open' }) : host;
+  root.innerHTML = '<style>'
+    + '.bar{ pointer-events:auto; display:flex; align-items:center; gap:10px; box-sizing:border-box; max-width:calc(100vw - 24px); padding:10px 12px 10px 16px; background:#2b3a67; color:#fff; border-radius:999px; box-shadow:0 4px 18px rgba(0,0,0,.28); font:600 14px/1.3 system-ui,-apple-system,"Malgun Gothic",sans-serif; }'
+    + '.msg{ min-width:0; }'
+    + '.go{ flex:0 0 auto; border:0; border-radius:999px; padding:8px 14px; background:#ffd54a; color:#3a2a00; white-space:nowrap; font:700 14px system-ui,-apple-system,"Malgun Gothic",sans-serif; cursor:pointer; }'
+    + '.x{ flex:0 0 auto; border:0; background:transparent; color:#cfd6f0; font:400 16px/1 system-ui,sans-serif; padding:6px 8px; cursor:pointer; }'
+    + '</style><div class="bar"><span class="msg">💬 선생님 쪽지 도착</span><button type="button" class="go">확인</button><button type="button" class="x" aria-label="닫기">✕</button></div>';
+  root.querySelector('.go').onclick = () => { host.remove(); el('msgOpenBtn').click(); };
+  root.querySelector('.x').onclick = () => host.remove();
+  document.body.appendChild(host);
+}
+function hideMsgNotice(){ const b = document.getElementById('msgNoticeBar'); if(b) b.remove(); }
+function updateMsgBadge(){
+  const n = pendingAdminMsgKeys.length;
+  if(n === 0) hideMsgNotice();
+  const badge = el('msgUnreadBadge');
+  badge.textContent = n;
+  badge.classList.toggle('hidden', n === 0);
+  el('msgOpenBtn').classList.toggle('has-unread', n > 0);
+}
+function chatBubbleHtml(msg){
+  const who = msg.from === 'student' ? 'me' : 'admin';
+  const label = msg.from === 'admin' ? '선생님' : '나';
+  const t = msg.ts ? new Date(msg.ts) : null;
+  const tLabel = t ? `${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}` : '';
+  // 내가 보낸 말풍선을 선생님이 아직 안 읽었으면 "1"을 붙여둔다(카카오톡 방식)
+  const unreadTick = (who === 'me' && !msg.read) ? '<span class="chat-unread">1</span>' : '';
+  return `<div class="chat-row ${who}">${unreadTick}<div class="chat-msg ${who}">${escapeHtml(msg.text||'')}<div class="ct">${label} · ${tLabel}</div></div></div>`;
+}
+function renderChatPanel(){
+  const keys = Object.keys(chatMsgs).sort();
+  const log = el('chatLog');
+  log.innerHTML = keys.length ? keys.map(k => chatBubbleHtml(chatMsgs[k])).join('') : '<div style="color:var(--sub);">아직 대화가 없습니다.</div>';
+  log.scrollTop = log.scrollHeight;
+}
+el('msgOpenBtn').onclick = () => {
+  if(!chatPath) return;
+  chatPanelOpen = true;
+  el('chatPanel').classList.remove('hidden');
+  pendingAdminMsgKeys.forEach(key => {
+    if(chatMsgs[key]) chatMsgs[key] = { ...chatMsgs[key], read: true };
+    update(ref(db, `messages/${BASE_ROOM}/${chatPath.cls}/${chatPath.name}/${key}`), { read: true }).catch(()=>{});
+  });
+  pendingAdminMsgKeys = [];
+  updateMsgBadge();
+  renderChatPanel();
+  el('chatInput').focus();
+};
+function closeChatPanel(){
+  chatPanelOpen = false;
+  el('chatPanel').classList.add('hidden');
+  if(!el('answerInput').disabled && !el('playView').classList.contains('hidden')) el('answerInput').focus();
+}
+el('chatPanelClose').onclick = closeChatPanel;
+el('chatInput').addEventListener('keydown', (e) => {
+  if(e.key === 'Enter'){ e.preventDefault(); sendChatMsg(); }
+  // Esc가 문서 전체의 '아이템 버리기' 단축키까지 전달되지 않게 여기서 멈춘다 (창이 닫히는 순간 아이템이 버려지던 문제)
+  else if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); closeChatPanel(); }
+});
+function sendChatMsg(){
+  const text = el('chatInput').value.trim();
+  if(!text || !chatPath) return;
+  const newRef = push(chatRef(BASE_ROOM, chatPath.cls, chatPath.name));
+  const msgObj = { from:'student', text: text.slice(0,300), ts: Date.now(), read:false };
+  if(chatSeenKeys) chatSeenKeys.add(newRef.key);
+  chatMsgs[newRef.key] = msgObj;
+  set(newRef, msgObj).catch(()=>{});
+  el('chatInput').value = '';
+  renderChatPanel();
+}
+el('chatSendBtn').onclick = sendChatMsg;
+
+// 연결될 때마다 '끊기면 offlineAt 기록'을 서버에 예약하고, 지금은 연결돼 있으니 offlineAt을 지운다
+let presenceArmed = false;
+let fbConnected = false;
+function armPresence(){
+  if(presenceArmed) return;
+  presenceArmed = true;
+  onValue(ref(db, '.info/connected'), (snap)=>{
+    fbConnected = snap.val() === true;
+    if(fbConnected) registerDisconnect();
+  });
+}
+function registerDisconnect(){
+  if(!playerId) return;
+  const pRef = roomRef(ROOM, 'players', playerId);
+  onDisconnect(pRef).update({ offlineAt: OFFLINE_MARK })
+    .then(()=> update(pRef, { offlineAt: null }))
+    .catch(()=>{});
+}
+
+// 이 화면을 떠나는 순간(뒤로가기·다른 주소로 이동·탭 닫기) 서버가 끊김을 알아채길 기다리지 않고 바로 끊김 표시를 남긴다.
+// 뒤로가기로 나가면 브라우저가 화면을 닫지 않고 얼려 둘 수 있는데(특히 모바일), 그러면 연결이 열린 채 남아 서버가 한참 뒤에야
+// 끊김을 알아채기 때문이다. 화면이 잠깐 꺼지거나 앱을 바꾸는 것은 pagehide가 아니라 표시하지 않는다.
+// 다시 돌아오면(pageshow) 끊김 표시를 지우고 끊김 예약을 다시 건다.
+window.addEventListener('pagehide', ()=>{
+  if(!playerId || kicked) return;
+  try{ update(roomRef(ROOM, 'players', playerId), { offlineAt: OFFLINE_MARK }).catch(()=>{}); }catch(_e){}
+});
+window.addEventListener('pageshow', (ev)=>{
+  if(!ev.persisted || !playerId || kicked) return;
+  registerDisconnect();
+});
+
+function handleRemovedFromRoster(){
+  if(kicked) return; // 중복 알림 방지
+  kicked = true;
+  if(playerId) onDisconnect(roomRef(ROOM, 'players', playerId)).cancel().catch(()=>{});
+  stopChat();
+  localStorage.removeItem(STORAGE_ID_KEY);
+  clearFxState();
+  playerId = '';
+  joinedAlready = false;
+  showView('joinView');
+  alert('게임에서 나가졌어요. (선생님이 내보냈거나, 연결이 10초 넘게 끊겼어요)\n이름을 확인하고 다시 참여해주세요.');
+}
+
+// 같은 학생이 혼자 연습을 시작하면(solo.html의 leaveClassGame) 남아 있던 이 탭은 조용히 수업 참여에서 나간다.
+// 끊김 기록이 다시 지워지지 않게 예약을 취소하고 참여 기록을 바로 지운다.
+function handleLeftForSolo(){
+  if(kicked) return;
+  kicked = true;
+  const pRef = playerId ? roomRef(ROOM, 'players', playerId) : null;
+  if(pRef){ onDisconnect(pRef).cancel().catch(()=>{}); set(pRef, null).catch(()=>{}); }
+  stopChat();
+  localStorage.removeItem(STORAGE_ID_KEY);
+  clearFxState();
+  playerId = '';
+  joinedAlready = false;
+  showView('joinView');
+  el('joinMsg').textContent = '혼자 연습을 시작해서 수업 참여에서 나왔어요. 다시 참여하려면 참여하기를 눌러 주세요.';
+}
+
+async function join(name){
+  kicked = false;
+  joinedAlready = true;
+  if(!playerId) playerId = genId();
+  playerName = name;
+  if(!DUEL_ID) localStorage.setItem(STORAGE_ID_KEY, playerId);
+  localStorage.setItem(SHARED_NAME_KEY, playerName);
+
+  // 지난 게임이 끝난 채 남아 있으면(종료 5분 경과 또는 접속자 없음) 초기화한 뒤 참여 — 들어오자마자 종료 화면이 뜨는 것을 막음
+  // 세 요청을 동시에 보낸다(왕복 대기 3번 → 1번). 초기화가 실제로 일어났으면 그 사이 지워졌을 수 있어 다시 읽는다.
+  const pRef = roomRef(ROOM, 'players', playerId);
+  const playersRef = roomRef(ROOM, 'players');
+  let [wasReset, snap, existingSnap] = await Promise.all([autoResetIfStale(ROOM), get(pRef), get(playersRef)]);
+  if(wasReset) [snap, existingSnap] = await Promise.all([get(pRef), get(playersRef)]);
+  if(snap.exists()){
+    await update(pRef, { name: playerName, cls: classKey(), lastActive: serverNow(), left_solo: null, offlineAt: null });
+  } else {
+    const existingAvatars = Object.values(existingSnap.val()||{}).map(pp=>pp.avatar).filter(Boolean);
+    const avatar = pickAvatarEmoji(existingAvatars);
+    await set(pRef, {
+      name: playerName, cls: classKey(), avatar, floor:0, correct:0, wrong:0, streak:0, bestStreak:0,
+      joinedAt: serverNow(), lastActive: serverNow()
+    });
+  }
+  startChat();
+  startDuelPresence();
+  registerDisconnect();   // 내보내졌다가 다시 참여하면 새 id로 다시 예약해야 함(.info/connected는 이미 연결 상태라 다시 안 불림)
+  startListening();
+}
+
+// student.html에서 학년·반·이름을 이미 골라 넘어온 경우 참여 화면을 또 보여주지 않고
+// 곧장 대기 화면으로 들어간다. 팀 배정은 선생님이 관리자 화면에서 하므로 학생은 고르지 않는다.
+// 명단에 없는 이름이면 자동 참여하지 않고 참여 화면에 남겨 직접 확인/수정하게 한다.
+async function tryAutoJoin(){
+  if(joinedAlready) return;
+  if(!selectedGrade || !selectedClass || !playerName){ showView('joinView'); return; }
+  // student.html에서 방금 명단 확인을 마치고 넘어온 경우(같은 학년·반·이름)에는 같은 조회를 또 하지 않는다
+  const preOk = sessionStorage.getItem('rg_fb_roster_ok') === classKey() + '/' + playerName;
+  const allowed = preOk || await checkRosterAllowed(classKey(), playerName);
+  if(!allowed){
+    el('joinMsg').textContent = '명단에 없는 이름이에요. 학년·반·이름을 확인해주세요.';
+    showView('joinView');
+    return;
+  }
+  // 서버 응답을 기다리는 동안 빈 화면이 보이지 않게 대기 화면을 먼저 띄운다 (실패하면 아래에서 참여 화면으로 되돌림)
+  el('waitName').textContent = playerName + '님';
+  el('waitSub').textContent = '수업에 연결하는 중...';
+  // 연결이 끝나기 전에도 칭호·상점·펫 키우기 버튼이 처음부터 제 모양으로 보이게 먼저 꾸며 둔다 (연결 후 startListening에서 다시 걸어도 무방)
+  titles.bindButton(el('titlesBtnWait'));
+  pets.bindButton(el('petShopBtnWait'), null, 'shop');
+  pets.bindButton(el('petCareBtnWait'), null, 'care');
+  showView('waitingView');
+  join(playerName).catch(()=>{ joinedAlready = false; el('waitSub').textContent = WAIT_SUB_TEXT; showView('joinView'); });
+}
+tryAutoJoin();
+
+// 새 버전이 올라오면 게임이 진행 중이 아닐 때(대기·종료 화면) 자동으로 새로고침해 새 코드를 받는다.
+// 진행 중에 받으면 끝날 때까지 미뤘다가 새로고침 (tick에서 확인)
+let updatePending = false;
+function maybeReloadForUpdate(){
+  if(!updatePending || submitBusy) return;
+  if(roundState.status === 'running' && !roundEnded()) return;
+  location.reload();
+}
+watchForUpdate(()=>{ updatePending = true; maybeReloadForUpdate(); });
+
+el('joinBtn').onclick = async () => {
+  const msg = el('joinMsg');
+  if(!selectedGrade){ msg.textContent = '학년을 선택해야 참여할 수 있어요.'; return; }
+  if(!selectedClass){ msg.textContent = '반을 선택해야 참여할 수 있어요.'; return; }
+  const name = el('nameInput').value.trim();
+  if(!name){ msg.textContent = '이름을 입력해야 참여할 수 있어요.'; el('nameInput').focus(); return; }
+  el('joinBtn').disabled = true;
+  const allowed = await checkRosterAllowed(classKey(), name);
+  if(!allowed){
+    msg.textContent = '명단에 없는 이름이에요. 정확히 입력했는지 확인하거나 선생님께 문의하세요.';
+    el('joinBtn').disabled = false;
+    el('nameInput').focus();
+    return;
+  }
+  msg.textContent = '';
+  join(name).catch(err=>{ joinedAlready = false; alert('참여 실패: '+err.message); }).finally(()=>{ el('joinBtn').disabled=false; });
+};
+el('nameInput').addEventListener('keydown', e=>{ if(e.key==='Enter') el('joinBtn').click(); });
+
+window.addEventListener('offline', ()=> el('connWarn').classList.add('show'));
+window.addEventListener('online', ()=> el('connWarn').classList.remove('show'));
+
+// 이름칸은 이전 기록으로 미리 채워주지만, 자동으로 참여시키지는 않는다 — 학생이 이름을
+// 확인/수정한 뒤 "참여하기"를 직접 눌러야 들어가진다(기기를 여러 명이 돌려 쓸 때도 안전).
+</script>
+<script src="../shared/update-notice.js?v=20261201" defer></script>
+</body>
+</html>
