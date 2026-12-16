@@ -1092,7 +1092,7 @@ function flashFeedback(correct, correctAnswer, gain, bonusApplied, wasRetry){
     f.textContent = wasRetry ? `🔁 복습 문제 정답! ${base}` : base;
   } else {
     f.classList.remove('correct'); f.classList.add('wrong');
-    f.textContent = `아쉬워요! 곧 다시 나옵니다`;
+    f.textContent = `아쉬워요! 정답을 확인하고 다음 문제로 가요`;
     fillBlanksWithAnswer(correctAnswer);
   }
   clearTimeout(feedbackTimer);
@@ -1259,7 +1259,7 @@ async function submitAnswerCore(){
     else if(!vested) p.streak = 0;
     // 틀린 문제는 잠시 후 다시 출제. 틀릴수록 간격을 늘리고 RETRY_TRIES번까지만 강제로 다시 낸다
     const misses = (retryMiss[answeredQid] = (retryMiss[answeredQid]||0) + 1);
-    if(misses < RETRY_TRIES && !retryList.some(r=>r.qid===answeredQid)){
+    if(false && misses < RETRY_TRIES && !retryList.some(r=>r.qid===answeredQid)){   // 상식 퀴즈: 틀린 문제는 다시 내지 않음
       retryList.push({ qid: answeredQid, wait: RETRY_GAP + Math.min(6, (misses-1)*2) });
       if(retryList.length > RETRY_MAX) retryList.shift();
     }
