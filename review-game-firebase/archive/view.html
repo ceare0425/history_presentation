@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>기록 보관함 - 관리자</title>
+<style>
+  :root{ --sky1:#1e3c72; --sky2:#2a5298; --gold:#e8c76f; --bg:#f2f4f9; --card:#fff; --ink:#22314f; --sub:#68758f; --line:#e3e8f2; --good:#2e9e5b; --bad:#d9534f; }
+  *{box-sizing:border-box;}
+  [hidden]{display:none!important;}
+  body{ margin:0; font-family:'Malgun Gothic','Pretendard',-apple-system,sans-serif; background:var(--bg); color:var(--ink); padding:20px; }
+  body:not(.authed) #app{ display:none; }
+  h1{ font-size:1.3rem; margin:0 0 4px; }
+  .sub{ color:var(--sub); font-size:.85rem; margin-bottom:18px; line-height:1.5; }
+  .card{ background:var(--card); border-radius:14px; padding:18px; box-shadow:0 4px 16px rgba(30,60,114,.08); margin-bottom:16px; max-width:980px; }
+  .card h2{ font-size:1rem; margin:0 0 10px; color:var(--sky1); }
+  .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  button, select, input, summary, label{ touch-action:manipulation; }
+  input[type=number], input[type=text], select{ padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:.95rem; font-family:inherit; }
+  button.btn{ padding:9px 16px; border:none; border-radius:9px; font-weight:700; cursor:pointer; font-size:.9rem; color:#fff; background:var(--sky1); font-family:inherit; }
+  button.btn.gold{ color:var(--sky1); background:var(--gold); }
+  button.btn.danger{ background:var(--bad); }
+  button.btn:disabled{ opacity:.45; cursor:not-allowed; }
+  .note{ font-size:.82rem; color:var(--sub); line-height:1.55; }
+  .log{ margin-top:10px; padding:10px 12px; background:#f6f8fc; border-radius:10px; font-size:.84rem; line-height:1.6; max-height:260px; overflow:auto; white-space:pre-wrap; }
+  .log .ok{ color:var(--good); } .log .err{ color:var(--bad); font-weight:700; }
+  .badge{ display:inline-block; padding:2px 9px; border-radius:999px; font-size:.78rem; font-weight:700; background:#e4edff; color:#2563d9; }
+  .badge.good{ background:#e1f5e9; color:var(--good); } .badge.warn{ background:#fff1c7; color:#b07b00; }
+  .tabs{ display:flex; gap:6px; flex-wrap:wrap; margin:10px 0; }
+  .tabs button{ padding:6px 12px; border:1px solid var(--line); background:#fff; border-radius:999px; cursor:pointer; font-size:.85rem; font-family:inherit; }
+  .tabs button.active{ background:var(--sky1); color:#fff; border-color:var(--sky1); }
+  table{ border-collapse:collapse; width:100%; font-size:.88rem; }
+  th, td{ padding:7px 8px; border-bottom:1px solid var(--line); text-align:left; }
+  th{ background:#f6f8fc; position:sticky; top:0; }
+  td.num, th.num{ text-align:right; }
+  .name-link{ color:var(--sky2); font-weight:700; cursor:pointer; text-decoration:underline; }
+  .tbl-wrap{ max-height:60vh; overflow:auto; border:1px solid var(--line); border-radius:10px; }
+  .modal{ position:fixed; inset:0; background:rgba(20,30,50,.5); display:flex; align-items:center; justify-content:center; padding:14px; z-index:50; }
+  .modal-box{ background:#fff; border-radius:14px; padding:18px; width:min(560px,100%); max-height:88vh; overflow:auto; margin:auto; }
+  .modal-box h3{ margin:0 0 6px; color:var(--sky1); }
+  .chip{ display:inline-block; margin:3px 4px 3px 0; padding:3px 9px; border-radius:999px; font-size:.8rem; background:#eef0f4; color:#6b7483; }
+  .chip.rare{ background:#e4edff; color:#2563d9; } .chip.epic{ background:#f1e6ff; color:#8a3fd6; } .chip.legend{ background:#fff1c7; color:#b07b00; }
+  .auth-gate{ position:fixed; inset:0; background:var(--sky1); display:flex; align-items:center; justify-content:center; z-index:100; }
+  .auth-box{ background:#fff; border-radius:14px; padding:24px; width:min(320px,90vw); }
+  .auth-msg{ font-weight:700; margin-bottom:10px; text-align:center; }
+  .auth-box input{ width:100%; padding:10px; font-size:1rem; border:1px solid var(--line); border-radius:8px; }
+  .auth-err{ color:var(--bad); font-size:.85rem; min-height:1.2em; margin-top:6px; }
+  .auth-box button{ width:100%; margin-top:10px; padding:10px; border:none; border-radius:8px; font-weight:700; cursor:pointer; font-size:.95rem; color:var(--sky1); background:var(--gold); }
+</style>
+</head>
+<body>
+
+<div id="authGate" class="auth-gate">
+  <div class="auth-box">
+    <div class="auth-msg">🧑‍🏫 선생님인지 확인하고 있어요</div>
+    <input type="text" spellcheck="false" autocapitalize="off" autocorrect="off" id="authInput" autocomplete="off" placeholder="비밀번호" inputmode="numeric">
+    <div class="auth-err" id="authErr"></div>
+    <button type="button" id="authOk">확인</button>
+  </div>
+</div>
+<script>
+(function(){
+  // 다른 관리자 화면과 같은 비밀번호(PBKDF2-SHA256 해시만 보관)
+  var SALT = 'hp-admin-gate-v1', ITER = 10000;
+  var PW_HASH = ['925e47a3c75f64d2c2a2853af9839f6bbfed36fb1a64cb15c3671d5e3f17e3f5','40d082f3977247969c7952d644f22e5b61dec58d5bb387c5afde1d74beca50d4','7c6e6f7e0f2a54ed480b616844a1c22794a7a4b3d7919f430ec4622d5971e8a1'];
+  var gate = document.getElementById('authGate');
+  var input = document.getElementById('authInput');
+  var err = document.getElementById('authErr');
+  function maskPw(el){
+    el._real = '';
+    el.addEventListener('input', function(){
+      var v = el.value, p = 0;
+      while(p < v.length && p < el._real.length && v[p] === '•') p++;
+      el._real = el._real.slice(0, p) + v.slice(p).replace(/•/g, '');
+      el.value = '•'.repeat(el._real.length);
+    });
+  }
+  window.__maskPw = maskPw;
+  maskPw(input);
+  async function hashPw(pw){
+    var enc = new TextEncoder();
+    var key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+    var bits = await crypto.subtle.deriveBits({ name:'PBKDF2', hash:'SHA-256', salt:enc.encode(SALT), iterations:ITER }, key, 256);
+    return Array.from(new Uint8Array(bits), function(b){ return b.toString(16).padStart(2,'0'); }).join('');
+  }
+  window.__adminCheckPw = async function(pw){ return PW_HASH.indexOf(await hashPw(pw)) !== -1; };
+  var busy = false;
+  async function tryAuth(){
+    if(busy) return;
+    busy = true;
+    var okBtn = document.getElementById('authOk'); okBtn.disabled = true; okBtn.textContent = '확인 중…';
+    var ok = false;
+    try{ ok = PW_HASH.indexOf(await hashPw(input._real)) !== -1; }catch(e){}
+    busy = false; okBtn.disabled = false; okBtn.textContent = '확인';
+    if(ok){ gate.remove(); document.body.classList.add('authed'); }
+    else{ err.textContent = '비밀번호가 틀렸습니다.'; input.value=''; input._real=''; input.focus(); }
+  }
+  document.getElementById('authOk').addEventListener('click', tryAuth);
+  input.addEventListener('keydown', function(ev){ if(ev.key==='Enter') tryAuth(); });
+  input.focus();
+})();
+</script>
+
+<div id="app">
+  <h1>📚 기록 보관함</h1>
+  <div class="sub">학년도 마감 때 보관해 둔 기록(코인·펫·칭호·정답 수)을 <b>읽기만</b> 하는 화면입니다. 여기서는 아무것도 지우거나 바꾸지 않습니다.<br>
+  보관·초기화는 <a href="admin.html">🗂️ 학년도 마감</a>에서 합니다.</div>
+
+  <div class="card">
+    <h2>보관된 학년도</h2>
+    <div class="row">
+      <select id="viewYear"></select>
+      <button class="btn gold" id="viewBtn" type="button">불러오기</button>
+      <span id="viewMeta" class="note"></span>
+    </div>
+    <div class="tabs" id="viewTabs"></div>
+    <div class="tbl-wrap" id="viewTblWrap" hidden><table><thead id="viewHead"></thead><tbody id="viewBody"></tbody></table></div>
+    <div class="note" id="viewEmpty">학년도를 고르고 불러오기를 누르세요.</div>
+  </div>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-box"><div id="modalBody"></div><div class="row" style="justify-content:flex-end;"><button class="btn" id="modalClose" type="button">닫기</button></div></div>
+</div>
+
+<script type="module">
+import { ref, get, escapeHtml } from '../shared/lib.js?v=20261204a';
+import { db } from '../shared/lib.js?v=20261204a';
+
+const ROOMS = [ ['world','세계사'], ['korea','한국사'], ['common','상식'] ];
+const ROOM_LABEL = Object.fromEntries(ROOMS);
+// 학년 정보 없는 옛 기록("6")은 세계사 시절 기준 2학년으로 간주 (admin 화면과 동일)
+const LEGACY_GRADE = 2;
+const el = (id) => document.getElementById(id);
+const esc = (s) => escapeHtml(String(s == null ? '' : s));
+const normCls = (c) => {
+  if(c === undefined || c === null || c === '' || c === '-') return '';
+  const s = String(c);
+  return /^\d+-\d+$/.test(s) ? s : `${LEGACY_GRADE}-${s}`;
+};
+
+const val = async (path) => (await get(ref(db, path))).val();
+// ── 보관된 학년도 목록 ─────────────────────────────────
+let metaAll = {};
+async function refreshYears(){
+  metaAll = (await val('archive_meta')) || {};
+  const years = Object.keys(metaAll).sort().reverse();
+  const keep = el('viewYear').value;
+  el('viewYear').innerHTML = years.map(y => {
+    const m = metaAll[y] || {};
+    return `<option value="${y}">${y}학년도${m.resetAt ? ' (초기화 완료)' : m.verified ? ' (보관·검증)' : ' (검증 안 됨)'}</option>`;
+  }).join('') || '<option value="">(보관본 없음)</option>';
+  if(keep && years.includes(keep)) el('viewYear').value = keep;
+}
+
+// ── 보기 ────────────────────────────────────────────
+const petTxt = (p) => (typeof p === 'string' ? p : `${p.n}(${(p.s | 0) + 1}단계·경험 ${p.x || 0})`);
+let viewSummary = null, viewCls = '';
+const clsSort = (a, b) => { const [g1, c1] = a.split('-').map(Number), [g2, c2] = b.split('-').map(Number); return g1 - g2 || c1 - c2; };
+function renderView(){
+  const classes = Object.keys(viewSummary || {}).sort(clsSort);
+  if(!classes.length){ el('viewTblWrap').hidden = true; el('viewEmpty').hidden = false; el('viewEmpty').textContent = '이 학년도에는 학생 요약이 없습니다.'; el('viewTabs').innerHTML = ''; return; }
+  if(!classes.includes(viewCls)) viewCls = classes[0];
+  el('viewTabs').innerHTML = classes.map(c => `<button type="button" data-cls="${esc(c)}" class="${c === viewCls ? 'active' : ''}">${esc(c.replace('-', '학년 '))}반 (${Object.keys(viewSummary[c]).length})</button>`).join('');
+  const rooms = ROOMS.map(([r]) => r).filter(r => Object.values(viewSummary).some(c => Object.values(c).some(s => s.r && s.r[r])));
+  el('viewHead').innerHTML = `<tr><th>이름</th><th class="num">코인</th><th>펫 (😊 신남 고정)</th>${rooms.map(r => `<th class="num">${ROOM_LABEL[r]} 칭호</th><th class="num">${ROOM_LABEL[r]} 정답</th><th class="num">${ROOM_LABEL[r]} 최고층</th>`).join('')}</tr>`;
+  const rows = Object.entries(viewSummary[viewCls]).sort((a, b) => a[0].localeCompare(b[0], 'ko'));
+  el('viewBody').innerHTML = rows.map(([name, s]) => `<tr><td><span class="name-link" data-name="${esc(name)}">${esc(name)}</span></td><td class="num">${(s.c || 0).toLocaleString()}</td><td>${esc((s.p || []).map(petTxt).join(', ') || '-')}</td>${
+    rooms.map(r => { const x = (s.r || {})[r]; return x ? `<td class="num">${(x.t || []).length}${x.tt ? `/${x.tt}` : ''}</td><td class="num">${x.c || 0}</td><td class="num">${x.b || 0}</td>` : '<td class="num">-</td><td class="num">-</td><td class="num">-</td>'; }).join('')}</tr>`).join('');
+  el('viewTblWrap').hidden = false; el('viewEmpty').hidden = true;
+}
+el('viewTabs').addEventListener('click', ev => { const b = ev.target.closest('button[data-cls]'); if(!b) return; viewCls = b.dataset.cls; renderView(); });
+el('viewBody').addEventListener('click', ev => {
+  const sp = ev.target.closest('.name-link'); if(!sp) return;
+  const s = (viewSummary[viewCls] || {})[sp.dataset.name]; if(!s) return;
+  let h = `<h3>${esc(viewCls.replace('-', '학년 '))}반 ${esc(sp.dataset.name)}</h3><div class="note">🪙 ${(s.c || 0).toLocaleString()}코인 · 🐾 ${esc((s.p || []).map(petTxt).join(', ') || '펫 없음')}${(s.p || []).length ? ' · 😊 모두 신남으로 기록' : ''}</div>`;
+  Object.entries(s.r || {}).forEach(([r, x]) => {
+    h += `<h4 style="margin:14px 0 4px;">${esc(ROOM_LABEL[r] || r)}</h4><div class="note">칭호 ${(x.t || []).length}${x.tt ? `/${x.tt}` : ''}개 · 정답 ${x.c || 0} · 오답 ${x.w || 0} · 문제 푼 날 ${x.d || 0}일 · 혼자 연습 ${x.s || 0}회 · 최고 ${x.b || 0}층</div>`;
+    h += `<div>${(x.t || []).map(t => `<span class="chip ${esc(t.r)}">${esc(t.e)} ${esc(t.n)}</span>`).join('') || '<span class="note">받은 칭호가 없어요.</span>'}</div>`;
+  });
+  el('modalBody').innerHTML = h; el('modal').hidden = false;
+});
+el('modalClose').onclick = () => { el('modal').hidden = true; };
+el('modal').addEventListener('click', ev => { if(ev.target === el('modal')) el('modal').hidden = true; });
+el('viewBtn').onclick = async () => {
+  const y = el('viewYear').value; if(!y) return;
+  el('viewBtn').disabled = true; el('viewEmpty').hidden = false; el('viewEmpty').textContent = '불러오는 중…'; el('viewTblWrap').hidden = true;
+  try{
+    viewSummary = (await val(`archive/${y}/summary`)) || {};
+    const m = metaAll[y] || {};
+    el('viewMeta').textContent = `${y}학년도 · ${m.students || 0}명 · ${m.savedAt ? new Date(m.savedAt).toLocaleDateString('ko-KR') + ' 보관' : ''}`;
+    viewCls = ''; renderView();
+  }catch(err){ el('viewEmpty').textContent = '불러오지 못했습니다: ' + err.message; }
+  el('viewBtn').disabled = false;
+};
+
+refreshYears().catch(err => { el('viewEmpty').textContent = '보관 목록을 읽지 못했습니다 — Firebase 규칙(archive·archive_meta) 게시가 필요합니다.'; });
+</script>
+</body>
+</html>

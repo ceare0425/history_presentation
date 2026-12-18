@@ -620,7 +620,8 @@ import {
   presenceRef, chatRef, bookmarksRef, bookmarkRef, findLessonForUnit,
   chapterOfQuestion
 } from '../shared/lib.js?v=20261204a';
-import { mountTitles } from '../shared/titles.js?v=20261130c';
+import { query, orderByChild, equalTo } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+import { mountTitles } from '../shared/titles.js?v=20261219a';
 import { mountPets } from '../shared/pets.js?v=20261212a';
 
 const ROOM = 'world';
@@ -656,7 +657,7 @@ fetch('../../pages.json', { cache: 'no-store' }).then(r => r.json()).then(d => {
 
 let questionsObj = {};
 // 🏅 칭호 수집 (shared/titles.js) — 수업 게임 기록과 합쳐서 쌓인다
-const titles = mountTitles({ db, ref, get, update, onValue, runTransaction, serverNow, escapeHtml }, {
+const titles = mountTitles({ db, ref, get, update, onValue, runTransaction, serverNow, escapeHtml, query, orderByChild, equalTo }, {
   room: ROOM,
   getQuestions: () => questionsObj
 });
@@ -2055,27 +2056,67 @@ el('retryBtn').onclick = () => {
 const MASTER_MIN = 10;   // 이 문제 수 이상 + 정답률 80% 이상이면 '정복'
 const WEAK_MIN   = 5;    // 이 문제 수 이상 + 정답률 60% 미만이면 '약점'
 
-let soloCache = null, soloCacheAt = 0;
-async function loadSoloLog(force){
-  if(!force && soloCache && Date.now() - soloCacheAt < 15000) return soloCache;
+// 💾 데이터 절약: solo_log·class_log는 전교생 기록이 한 곳에 쌓여 수 MB라서, 통째로 받지 않고
+// '내 이름' 기록만 서버에 요청한다(규칙의 .indexOn: name). 같은 이름의 다른 반 기록은 아래 mySessions가 걸러낸다.
+// 친구들과 비교는 전체 기록 대신 학생별 합계(solo_totals, 아주 작음)를 쓴다.
+let soloCache = null, soloCacheAt = 0, soloCacheWho = '';
+let classCache = null, classCacheAt = 0, classCacheWho = '';
+async function loadMineLog(path, name){
   try{
-    const snap = await get(roomRef(ROOM, 'solo_log'));
-    soloCache = snap.val() || {};
-    soloCacheAt = Date.now();
-  }catch(_e){ if(!soloCache) soloCache = {}; }
+    const snap = await get(query(roomRef(ROOM, path), orderByChild('name'), equalTo(name)));
+    return snap.val() || {};
+  }catch(_e){
+    // 규칙에 .indexOn이 아직 게시되지 않았으면 서버가 질의를 거절한다 → 예전 방식(전체 받기)으로 대신 읽어 기록이 비어 보이지 않게 한다
+    try{ return (await get(roomRef(ROOM, path))).val() || {}; }catch(_e2){ return null; }
+  }
+}
+async function loadSoloLog(force){
+  const who = classKey() + '|' + myName();
+  if(!force && soloCache && soloCacheWho === who && Date.now() - soloCacheAt < 15000) return soloCache;
+  if(!myName()) return {};
+  const v = await loadMineLog('solo_log', myName());
+  if(v){ soloCache = v; soloCacheAt = Date.now(); soloCacheWho = who; }
+  else if(!soloCache || soloCacheWho !== who){ soloCache = {}; soloCacheWho = who; }
   return soloCache;
 }
-
 // 수업 게임(play.html) 기록 — 복습 추천에만 합쳐 쓴다(정답률·연속 학습일 등 연습 통계에는 안 섞음)
-let classCache = null, classCacheAt = 0;
 async function loadClassLog(force){
-  if(!force && classCache && Date.now() - classCacheAt < 15000) return classCache;
-  try{
-    const snap = await get(roomRef(ROOM, 'class_log'));
-    classCache = snap.val() || {};
-    classCacheAt = Date.now();
-  }catch(_e){ if(!classCache) classCache = {}; }
+  const who = classKey() + '|' + myName();
+  if(!force && classCache && classCacheWho === who && Date.now() - classCacheAt < 15000) return classCache;
+  if(!myName()) return {};
+  const v = await loadMineLog('class_log', myName());
+  if(v){ classCache = v; classCacheAt = Date.now(); classCacheWho = who; }
+  else if(!classCache || classCacheWho !== who){ classCache = {}; classCacheWho = who; }
   return classCache;
+}
+
+// 친구들과 비교용 학생별 합계: rooms/<방>/solo_totals/<학년-반>/<이름> = { c 맞힌 수, a 푼 수, s 연습 횟수, b 최고 층, m 최장 연속일 }
+// 학생이 자기 기록을 불러올 때마다 자기 합계를 갱신해 둔다(내용이 바뀐 때만 씀).
+let totalsCache = null, totalsCacheAt = 0;
+async function loadTotals(force){
+  if(!force && totalsCache && Date.now() - totalsCacheAt < 60000) return totalsCache;
+  try{
+    const snap = await get(roomRef(ROOM, 'solo_totals'));
+    const out = new Map(), v = snap.val() || {};
+    Object.entries(v).forEach(([cls, byName]) => Object.entries(byName || {}).forEach(([nm, x]) => {
+      if(x) out.set(nm + '␟' + cls, { correct: x.c || 0, attempted: x.a || 0, sessions: x.s || 0, best: x.b || 0, maxStreak: x.m || 0 });
+    }));
+    totalsCache = out; totalsCacheAt = Date.now();
+  }catch(_e){ if(!totalsCache) totalsCache = new Map(); }
+  return totalsCache;
+}
+function myTotalsOf(agg){
+  return { correct: agg.c, attempted: agg.c + agg.w, sessions: agg.count, best: agg.best, maxStreak: streaks(agg.daySet).max };
+}
+let lastTotalsSig = '';
+function syncMyTotals(agg){
+  const nm = myName(), ck = classKey();
+  if(!nm || !ck || !agg.count) return;
+  const t = myTotalsOf(agg);
+  const sig = [ck, nm, t.correct, t.attempted, t.sessions, t.best, t.maxStreak].join('|');
+  if(sig === lastTotalsSig) return;
+  lastTotalsSig = sig;
+  set(ref(db, `rooms/${ROOM}/solo_totals/${ck}/${nm}`), { c: t.correct, a: t.attempted, s: t.sessions, b: t.best, m: t.maxStreak, at: serverNow() }).catch(()=>{ lastTotalsSig = ''; });
 }
 
 // 복습 추천용: 혼자 연습 + 수업 게임 기록을 합친 내 세션 목록
@@ -2195,22 +2236,6 @@ function median(arr){
   return a.length % 2 ? a[m] : Math.round((a[m-1] + a[m]) / 2);
 }
 
-// solo_log 전체를 학생(이름+반)별로 합산 — 친구들과 비교용
-function allStudentTotals(obj){
-  const map = new Map();
-  Object.values(obj || {}).forEach(e=>{
-    if(!e || !e.ts || !e.name) return;
-    const key = e.name + '␟' + String(e.cls ?? '');
-    let m = map.get(key);
-    if(!m){ m = { correct:0, attempted:0, sessions:0, best:0, daySet:new Set() }; map.set(key, m); }
-    m.correct   += e.correct || 0;
-    m.attempted += (e.correct || 0) + (e.wrong || 0);
-    m.sessions  += 1;
-    if(!e.mode) m.best = Math.max(m.best, e.floor || 0);
-    m.daySet.add(dayNum(e.started_ts || e.ts));
-  });
-  return map;
-}
 const MIN_PEERS = 5; // 이 인원 이상 모여야 '상위 %'를 보여준다
 
 let lastAgg = null;
@@ -2287,6 +2312,7 @@ async function refreshRecord(force){
   prefetchDashBookmarks();
   const { soloList: list, reviewList } = await loadReviewSessions(force);
   lastAgg = aggregate(list);
+  syncMyTotals(lastAgg);
   updateReviewQuickBtn(reviewList);
   if(!list.length){
     t.classList.add('empty');
@@ -2308,7 +2334,7 @@ async function refreshRecord(force){
     `<span class="rt-more">자세히 ▸</span>`;
 }
 
-function renderDash(list, soloObj){
+function renderDash(list, totalsMap){
   const agg = aggregate(list);
   el('dashName').textContent = (myName() || '나') + '의';
   const totQ = agg.c + agg.w;
@@ -2346,9 +2372,10 @@ function renderDash(list, soloObj){
   lastReviewItems = reviewItems;
 
   // ── 친구들과 비교 ──────────────────────────────
-  const totals = allStudentTotals(soloObj);
   const myKey = myName() + '␟' + String(classKey());
-  const me = totals.get(myKey);
+  const totals = new Map(totalsMap || []);
+  const me = myTotalsOf(agg);   // 내 기록은 방금 받은 내 기록으로 계산해 항상 최신
+  totals.set(myKey, me);
   let peerHtml = '';
   if(me && totals.size >= MIN_PEERS){
     const all = [...totals.values()];
@@ -2372,7 +2399,7 @@ function renderDash(list, soloObj){
         ${row('푼 문제', v=>v.attempted, '개', true)}
         ${row('연습 횟수', v=>v.sessions, '회', false)}
         ${row('최고 층수', v=>v.best, '층', false)}
-        ${row('연속 학습일', v=>streaks(v.daySet).max, '일', false)}
+        ${row('연속 학습일', v=>v.maxStreak, '일', false)}
       </tbody></table>
     </div>`;
   } else if(me){
@@ -2497,13 +2524,13 @@ let dashOpenSeq = 0;
 function dashSig(rs, bookmarks){
   const maxTs = (arr) => arr.reduce((m, e) => Math.max(m, e.ts || 0), 0);
   return [rs.soloList.length, maxTs(rs.soloList), rs.reviewList.length, maxTs(rs.reviewList),
-          Object.keys(rs.soloObj || {}).length, bookmarks.map(b => b.qid).join(',')].join('|');
+          (rs.totals ? rs.totals.size : 0), bookmarks.map(b => b.qid).join(',')].join('|');
 }
 function showDash(rs, bookmarks){
   lastBookmarkItems = bookmarks;
   lastDashList = rs.soloList;
   lastDashReviewList = rs.reviewList;
-  lastDashSoloObj = rs.soloObj;
+  lastDashSoloObj = rs.totals;
   renderDash(lastDashList, lastDashSoloObj);
 }
 function openDash(){
@@ -2511,14 +2538,15 @@ function openDash(){
   const who = classKey() + '|' + myName();
   el('dashPanel').classList.remove('hidden');
   let shownSig = null;
-  if(soloCache && classCache && dashBookmarksKey === who){
-    const rs = { soloObj: soloCache, soloList: mySessions(soloCache), reviewList: mySessions(soloCache).concat(mySessions(classCache)) };
+  if(soloCache && classCache && soloCacheWho === who && classCacheWho === who && dashBookmarksKey === who){
+    const rs = { soloObj: soloCache, soloList: mySessions(soloCache), reviewList: mySessions(soloCache).concat(mySessions(classCache)), totals: totalsCache };
     showDash(rs, lastBookmarkItems);
     shownSig = dashSig(rs, lastBookmarkItems);
   } else {
     el('dashBody').innerHTML = '<div class="dash-empty">불러오는 중…</div>';
   }
-  Promise.all([loadReviewSessions(true), loadDashBookmarks()]).then(([rs, bookmarks])=>{
+  Promise.all([loadReviewSessions(true), loadDashBookmarks(), loadTotals(true)]).then(([rs, bookmarks, totals])=>{
+    rs.totals = totals;
     if(seq !== dashOpenSeq || el('dashPanel').classList.contains('hidden')) return;
     dashBookmarksKey = who;
     if(shownSig !== dashSig(rs, bookmarks)){

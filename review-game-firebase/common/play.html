@@ -606,7 +606,8 @@ import {
   teamInfo, teamStandings, activeBonus,
   ITEMS, ITEM_FX_MS, rollItem, rollLottery, inTopGroup, inTopRanks, NANTA_TARGET_TOP, inBottomGroup, inLowerHalf, isLastGroup, attackCandidates, pickAttackTarget, pickTargetTeam, teamAttackBias, isTeamLeader
 } from '../shared/lib.js?v=20261204a';
-import { mountTitles } from '../shared/titles.js?v=20261130c';
+import { query, orderByChild, equalTo } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+import { mountTitles } from '../shared/titles.js?v=20261219a';
 import { mountPets } from '../shared/pets.js?v=20261212a';
 
 const BASE_ROOM = 'common';
@@ -640,7 +641,7 @@ async function checkRosterAllowed(cls, name){
 
 let questionsObj = {};
 // 🏅 칭호 수집 (shared/titles.js) — 대표 칭호는 players/<id>/title로 올려 전광판 이름 위에 띄운다
-const titles = mountTitles({ db, ref, get, update, onValue, runTransaction, serverNow, escapeHtml }, {
+const titles = mountTitles({ db, ref, get, update, onValue, runTransaction, serverNow, escapeHtml, query, orderByChild, equalTo }, {
   room: BASE_ROOM,
   getQuestions: () => questionsObj,
   onRep: (info) => { if(playerId) update(roomRef(ROOM, 'players', playerId), { title: info }).catch(()=>{}); }

@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>학년도 마감 - 관리자</title>
+<style>
+  :root{ --sky1:#1e3c72; --sky2:#2a5298; --gold:#e8c76f; --bg:#f2f4f9; --card:#fff; --ink:#22314f; --sub:#68758f; --line:#e3e8f2; --good:#2e9e5b; --bad:#d9534f; }
+  *{box-sizing:border-box;}
+  [hidden]{display:none!important;}
+  body{ margin:0; font-family:'Malgun Gothic','Pretendard',-apple-system,sans-serif; background:var(--bg); color:var(--ink); padding:20px; }
+  body:not(.authed) #app{ display:none; }
+  h1{ font-size:1.3rem; margin:0 0 4px; }
+  .sub{ color:var(--sub); font-size:.85rem; margin-bottom:18px; line-height:1.5; }
+  .card{ background:var(--card); border-radius:14px; padding:18px; box-shadow:0 4px 16px rgba(30,60,114,.08); margin-bottom:16px; max-width:980px; }
+  .card h2{ font-size:1rem; margin:0 0 10px; color:var(--sky1); }
+  .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  button, select, input, summary, label{ touch-action:manipulation; }
+  input[type=number], input[type=text], select{ padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:.95rem; font-family:inherit; }
+  button.btn{ padding:9px 16px; border:none; border-radius:9px; font-weight:700; cursor:pointer; font-size:.9rem; color:#fff; background:var(--sky1); font-family:inherit; }
+  button.btn.gold{ color:var(--sky1); background:var(--gold); }
+  button.btn.danger{ background:var(--bad); }
+  button.btn:disabled{ opacity:.45; cursor:not-allowed; }
+  .note{ font-size:.82rem; color:var(--sub); line-height:1.55; }
+  .log{ margin-top:10px; padding:10px 12px; background:#f6f8fc; border-radius:10px; font-size:.84rem; line-height:1.6; max-height:260px; overflow:auto; white-space:pre-wrap; }
+  .log .ok{ color:var(--good); } .log .err{ color:var(--bad); font-weight:700; }
+  .badge{ display:inline-block; padding:2px 9px; border-radius:999px; font-size:.78rem; font-weight:700; background:#e4edff; color:#2563d9; }
+  .badge.good{ background:#e1f5e9; color:var(--good); } .badge.warn{ background:#fff1c7; color:#b07b00; }
+  .tabs{ display:flex; gap:6px; flex-wrap:wrap; margin:10px 0; }
+  .tabs button{ padding:6px 12px; border:1px solid var(--line); background:#fff; border-radius:999px; cursor:pointer; font-size:.85rem; font-family:inherit; }
+  .tabs button.active{ background:var(--sky1); color:#fff; border-color:var(--sky1); }
+  table{ border-collapse:collapse; width:100%; font-size:.88rem; }
+  th, td{ padding:7px 8px; border-bottom:1px solid var(--line); text-align:left; }
+  th{ background:#f6f8fc; position:sticky; top:0; }
+  td.num, th.num{ text-align:right; }
+  .name-link{ color:var(--sky2); font-weight:700; cursor:pointer; text-decoration:underline; }
+  .tbl-wrap{ max-height:60vh; overflow:auto; border:1px solid var(--line); border-radius:10px; }
+  .modal{ position:fixed; inset:0; background:rgba(20,30,50,.5); display:flex; align-items:center; justify-content:center; padding:14px; z-index:50; }
+  .modal-box{ background:#fff; border-radius:14px; padding:18px; width:min(560px,100%); max-height:88vh; overflow:auto; margin:auto; }
+  .modal-box h3{ margin:0 0 6px; color:var(--sky1); }
+  .chip{ display:inline-block; margin:3px 4px 3px 0; padding:3px 9px; border-radius:999px; font-size:.8rem; background:#eef0f4; color:#6b7483; }
+  .chip.rare{ background:#e4edff; color:#2563d9; } .chip.epic{ background:#f1e6ff; color:#8a3fd6; } .chip.legend{ background:#fff1c7; color:#b07b00; }
+  .auth-gate{ position:fixed; inset:0; background:var(--sky1); display:flex; align-items:center; justify-content:center; z-index:100; }
+  .auth-box{ background:#fff; border-radius:14px; padding:24px; width:min(320px,90vw); }
+  .auth-msg{ font-weight:700; margin-bottom:10px; text-align:center; }
+  .auth-box input{ width:100%; padding:10px; font-size:1rem; border:1px solid var(--line); border-radius:8px; }
+  .auth-err{ color:var(--bad); font-size:.85rem; min-height:1.2em; margin-top:6px; }
+  .auth-box button{ width:100%; margin-top:10px; padding:10px; border:none; border-radius:8px; font-weight:700; cursor:pointer; font-size:.95rem; color:var(--sky1); background:var(--gold); }
+</style>
+</head>
+<body>
+
+<div id="authGate" class="auth-gate">
+  <div class="auth-box">
+    <div class="auth-msg">🧑‍🏫 선생님인지 확인하고 있어요</div>
+    <input type="text" spellcheck="false" autocapitalize="off" autocorrect="off" id="authInput" autocomplete="off" placeholder="비밀번호" inputmode="numeric">
+    <div class="auth-err" id="authErr"></div>
+    <button type="button" id="authOk">확인</button>
+  </div>
+</div>
+<script>
+(function(){
+  // 다른 관리자 화면과 같은 비밀번호(PBKDF2-SHA256 해시만 보관)
+  var SALT = 'hp-admin-gate-v1', ITER = 10000;
+  var PW_HASH = ['925e47a3c75f64d2c2a2853af9839f6bbfed36fb1a64cb15c3671d5e3f17e3f5','40d082f3977247969c7952d644f22e5b61dec58d5bb387c5afde1d74beca50d4','7c6e6f7e0f2a54ed480b616844a1c22794a7a4b3d7919f430ec4622d5971e8a1'];
+  var gate = document.getElementById('authGate');
+  var input = document.getElementById('authInput');
+  var err = document.getElementById('authErr');
+  function maskPw(el){
+    el._real = '';
+    el.addEventListener('input', function(){
+      var v = el.value, p = 0;
+      while(p < v.length && p < el._real.length && v[p] === '•') p++;
+      el._real = el._real.slice(0, p) + v.slice(p).replace(/•/g, '');
+      el.value = '•'.repeat(el._real.length);
+    });
+  }
+  window.__maskPw = maskPw;
+  maskPw(input);
+  async function hashPw(pw){
+    var enc = new TextEncoder();
+    var key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+    var bits = await crypto.subtle.deriveBits({ name:'PBKDF2', hash:'SHA-256', salt:enc.encode(SALT), iterations:ITER }, key, 256);
+    return Array.from(new Uint8Array(bits), function(b){ return b.toString(16).padStart(2,'0'); }).join('');
+  }
+  window.__adminCheckPw = async function(pw){ return PW_HASH.indexOf(await hashPw(pw)) !== -1; };
+  var busy = false;
+  async function tryAuth(){
+    if(busy) return;
+    busy = true;
+    var okBtn = document.getElementById('authOk'); okBtn.disabled = true; okBtn.textContent = '확인 중…';
+    var ok = false;
+    try{ ok = PW_HASH.indexOf(await hashPw(input._real)) !== -1; }catch(e){}
+    busy = false; okBtn.disabled = false; okBtn.textContent = '확인';
+    if(ok){ gate.remove(); document.body.classList.add('authed'); }
+    else{ err.textContent = '비밀번호가 틀렸습니다.'; input.value=''; input._real=''; input.focus(); }
+  }
+  document.getElementById('authOk').addEventListener('click', tryAuth);
+  input.addEventListener('keydown', function(ev){ if(ev.key==='Enter') tryAuth(); });
+  input.focus();
+})();
+</script>
+
+<div id="app">
+  <h1>🗂️ 학년도 마감</h1>
+  <div class="sub">학년이 바뀌기 전에 이번 학년도 기록(코인·펫·칭호·혼자 연습·명단)을 <b>보관</b>해 두고, 확인한 뒤 새 학년을 위해 현재 기록을 <b>초기화</b>합니다.<br>
+  보관본은 <a href="view.html">📚 기록 보관함</a>에서 언제든 읽을 수 있습니다. 게임 화면에는 아무 영향이 없습니다.</div>
+
+  <div class="card">
+    <h2>① 학년도 마감 — 보관</h2>
+    <div class="row">
+      <label>학년도 <input type="number" id="yearIn" min="2020" max="2100" style="width:100px;"></label>
+      <button class="btn" id="saveBtn" type="button">현재 기록 보관하기</button>
+      <span id="saveState"></span>
+    </div>
+    <div class="note">보관만 하고 현재 기록은 <b>지우지 않습니다</b>. 같은 학년도로 다시 보관하면 덮어씁니다(이미 초기화한 뒤에는 덮어쓰기가 막힙니다).<br>
+    보관 대상: 코인·펫(pets) · 칭호 기록(titles) · 혼자 연습·수업 게임 기록(solo_log·class_log) · 즐겨찾기(bookmarks) · 대결 전적 · 학생 명단(roster) — 세계사·한국사·상식 3개 방 모두.<br>
+    보관본의 펫은 모두 <b>😊 신남(똥 없음·건강)</b> 상태로 고정해 저장합니다(현재 게임 데이터는 그대로). 얼마나 키웠는지(단계·경험치)만 보는 용도입니다.<br>보관본에는 학생별 요약(칭호 목록·코인·펫·푼 문제 수)도 함께 저장합니다. 칭호는 마감 시점의 문제 은행으로 계산해 고정됩니다.</div>
+    <div class="log" id="saveLog" hidden></div>
+  </div>
+
+  <div class="card">
+    <h2>② 새 학년 준비 — 현재 기록 초기화</h2>
+    <div class="row">
+      <label>보관 확인된 학년도 <select id="resetYear"></select></label>
+      <button class="btn danger" id="resetBtn" type="button" disabled>현재 기록 초기화…</button>
+    </div>
+    <div class="note">보관이 <b>검증 통과</b>(원본과 보관본이 일치)된 학년도만 고를 수 있습니다. 초기화하면 코인·펫·칭호·혼자 연습 기록·즐겨찾기·명단·쪽지·접속 표시가 비워집니다.
+    문제 은행, 수업 라운드 설정은 건드리지 않습니다. 초기화 뒤에는 새 학년 명단을 학생 명단 관리에서 다시 올리세요.<br>
+    ⚠️ 학생 기기는 예전 학년·반을 기억하고 있으므로, 새 학기 첫 접속 때 학년·반을 다시 고르게 안내해 주세요.</div>
+    <div class="log" id="resetLog" hidden></div>
+  </div>
+
+</div>
+
+<script type="module">
+import { ref, get, set, update, escapeHtml, serverNow } from '../shared/lib.js?v=20261204a';
+import { db } from '../shared/lib.js?v=20261204a';
+import { PET_INFO } from '../shared/pets.js?v=20261212a';
+import { buildTitleBook } from '../shared/titles.js?v=20261130c';
+
+const ROOMS = [ ['world','세계사'], ['korea','한국사'], ['common','상식'] ];
+const ROOM_LABEL = Object.fromEntries(ROOMS);
+// 학년 정보 없는 옛 기록("6")은 세계사 시절 기준 2학년으로 간주 (admin 화면과 동일)
+const LEGACY_GRADE = 2;
+const el = (id) => document.getElementById(id);
+const esc = (s) => escapeHtml(String(s == null ? '' : s));
+const normCls = (c) => {
+  if(c === undefined || c === null || c === '' || c === '-') return '';
+  const s = String(c);
+  return /^\d+-\d+$/.test(s) ? s : `${LEGACY_GRADE}-${s}`;
+};
+const now = new Date();
+const defaultYear = now.getMonth() >= 2 ? now.getFullYear() : now.getFullYear() - 1;   // 3월부터 새 학년도
+el('yearIn').value = defaultYear;
+
+function logTo(boxId, msg, cls){
+  const box = el(boxId); box.hidden = false;
+  const d = document.createElement('div'); if(cls) d.className = cls; d.textContent = msg;
+  box.appendChild(d); box.scrollTop = box.scrollHeight;
+}
+function clearLog(boxId){ el(boxId).innerHTML = ''; el(boxId).hidden = true; }
+const val = async (path) => (await get(ref(db, path))).val();
+function sameJson(a, b){ return JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b); }
+function countLeaves(v){ if(v === null || typeof v !== 'object') return 1; return Object.values(v).reduce((n, x) => n + countLeaves(x), 0); }
+
+// ── 학년도 보관 ─────────────────────────────────────
+// 보관할 경로: [현재 경로, 보관 위치(archive/<y>/ 아래)]
+function sourceList(){
+  const l = [['pets','pets'], ['roster','roster'], ['duelStats','duelStats']];
+  ROOMS.forEach(([r]) => {
+    l.push([`titles/${r}`, `titles/${r}`], [`bookmarks/${r}`, `bookmarks/${r}`],
+           [`rooms/${r}/solo_log`, `solo_log/${r}`], [`rooms/${r}/class_log`, `class_log/${r}`], [`rooms/${r}/solo_totals`, `solo_totals/${r}`]);
+  });
+  return l;
+}
+
+// 보관본의 펫은 모두 "신남" 상태로 고정한다 — 기록은 얼마나 키웠는지(단계·경험치·보유 펫)만 보려는 용도.
+// 배고픔·심심함·체력은 가득, 똥 0, 아픔·잠·산책·탐험 해제. (현재 게임의 실제 펫 데이터는 건드리지 않고 보관본에만 적용)
+function normalizePets(pets, t){
+  const out = JSON.parse(JSON.stringify(pets || {}));
+  Object.values(out).forEach(byName => Object.values(byName || {}).forEach(d => {
+    if(!d || typeof d !== 'object') return;
+    delete d.explore; delete d.explores;
+    Object.values(d.owned || {}).forEach(o => {
+      if(!o || typeof o !== 'object') return;
+      o.food = 100; o.fun = 100; o.energy = 100; o.t = t;
+      o.poop = 0; o.poopT = t;
+      delete o.sick; delete o.sleepUntil; delete o.walkUntil; delete o.walkNext;
+    });
+  }));
+  return out;
+}
+
+async function buildSummary(src){
+  const students = new Map();   // "cls␟name" → { cls, name }
+  const touch = (cls, name) => { if(!cls || !name) return null; const k = cls + '␟' + name; if(!students.has(k)) students.set(k, { cls, name }); return students.get(k); };
+  const pets = src.pets || {};
+  Object.entries(pets).forEach(([cls, byName]) => Object.keys(byName || {}).forEach(n => touch(cls, n)));
+  Object.entries(src.roster || {}).forEach(([cls, byName]) => Object.keys(byName || {}).forEach(n => touch(cls, n)));
+  ROOMS.forEach(([r]) => {
+    Object.entries(src[`titles/${r}`] || {}).forEach(([cls, byName]) => Object.keys(byName || {}).forEach(n => touch(cls, n)));
+    Object.values(src[`rooms/${r}/solo_log`] || {}).forEach(e => { if(e && e.name) touch(normCls(e.cls), e.name); });
+  });
+  const questions = {};
+  for(const [r] of ROOMS) questions[r] = (await val(`rooms/${r}/questions`)) || {};
+
+  const out = {};
+    students.forEach(({ cls, name }) => {
+    const p = (pets[cls] || {})[name] || {};
+    const owned = p.owned || {};
+    const petList = Object.keys(owned).map(id => {
+      const o = owned[id] || {};
+      const info = PET_INFO[id], st = o.stage | 0;
+      return { n: info ? (info.names[st] || info.names[0] || id) : id, s: st, x: o.exp || 0 };
+    });
+    const s = { c: p.coins || 0, p: petList, r: {} };
+    ROOMS.forEach(([r]) => {
+      const tdata = ((src[`titles/${r}`] || {})[cls] || {})[name] || null;
+      const logs = Object.values(src[`rooms/${r}/solo_log`] || {}).filter(e => e && e.name === name && normCls(e.cls) === cls);
+      const sessions = logs.length;
+      const best = logs.reduce((m, e) => e.mode ? m : Math.max(m, e.floor || 0), 0);
+      if(!tdata && !sessions) return;
+      let titles = [], total = 0, cor = 0, wro = 0, days = 0;
+      if(tdata){
+        try{
+          const book = buildTitleBook(r, tdata, questions[r]);
+          titles = book.all.filter(t => t.earned).map(t => ({ e: t.emoji, n: t.name, r: t.rarity }));
+          total = book.all.length; days = book.dayCount;
+        }catch(_e){}
+        [tdata.hist && tdata.hist.q, tdata.q].forEach(q => Object.values(q || {}).forEach(x => { cor += (x && x.c) || 0; wro += (x && x.w) || 0; }));
+      }
+      s.r[r] = { t: titles, tt: total, c: cor, w: wro, d: days, s: sessions, b: best };
+    });
+    (out[cls] = out[cls] || {})[name] = s;
+  });
+  return out;
+}
+
+async function runSave(){
+  const year = Number(el('yearIn').value);
+  if(!(year >= 2020 && year <= 2100)){ alert('학년도를 확인하세요.'); return; }
+  let meta0;
+  try{ meta0 = await val(`archive_meta/${year}`); }
+  catch(err){ clearLog('saveLog'); logTo('saveLog', '보관 정보를 읽지 못했습니다: ' + err.message + '\n→ firebase-database-rules.json의 archive·archive_meta 규칙을 Firebase 콘솔에 게시했는지 확인하세요.', 'err'); return; }
+  if(meta0 && meta0.resetAt){ alert(`${year}학년도는 이미 초기화까지 끝나서 덮어쓸 수 없습니다.`); return; }
+  if(meta0 && !confirm(`${year}학년도 보관본이 이미 있습니다(${new Date(meta0.savedAt).toLocaleString('ko-KR')}). 현재 기록으로 덮어쓸까요?`)) return;
+  if(!confirm(`${year}학년도로 현재 기록 전체를 보관합니다. 현재 기록은 지워지지 않습니다. 진행할까요?`)) return;
+  el('saveBtn').disabled = true; clearLog('saveLog');
+  try{
+    const list = sourceList(), src = {};
+    logTo('saveLog', '현재 기록을 읽는 중…');
+    for(const [from] of list) src[from] = await val(from);
+    src.pets = normalizePets(src.pets, serverNow());   // 펫은 신남 상태로 고정해 보관
+    logTo('saveLog', '펫 상태를 모두 😊 신남(똥 없음·건강)으로 정리했습니다. 현재 게임 데이터는 그대로입니다.');
+    logTo('saveLog', '학생별 요약을 만드는 중…');
+    const summary = await buildSummary(src);
+    const base = `archive/${year}`;
+    // 이전 보관본이 있으면 먼저 비워 옛 항목이 섞이지 않게 한다
+    await set(ref(db, base), null);
+    await set(ref(db, `archive_meta/${year}`), { year, savedAt: serverNow(), verified: false });
+    const counts = {};
+    for(const [from, to] of list){
+      const v = src[from];
+      if(v == null) continue;
+      await set(ref(db, `${base}/${to}`), v);
+      counts[to] = countLeaves(v);
+      logTo('saveLog', `보관: ${from} (${counts[to].toLocaleString()}개 값)`);
+    }
+    await set(ref(db, `${base}/summary`), summary);
+    const stuCount = Object.values(summary).reduce((n, c) => n + Object.keys(c).length, 0);
+    logTo('saveLog', `학생 요약: ${Object.keys(summary).length}개 반 · ${stuCount}명`);
+    // 검증: 보관본을 다시 읽어 원본과 같은지 비교
+    logTo('saveLog', '검증하는 중(보관본을 다시 읽어 원본과 비교)…');
+    let bad = 0;
+    for(const [from, to] of list){
+      if(src[from] == null) continue;
+      const back = await val(`${base}/${to}`);
+      if(!sameJson(src[from], back)){ bad++; logTo('saveLog', `❌ 불일치: ${from}`, 'err'); }
+    }
+    const sumBack = await val(`${base}/summary`);
+    if(!sameJson(summary, sumBack)){ bad++; logTo('saveLog', '❌ 불일치: 학생 요약', 'err'); }
+    if(bad){ logTo('saveLog', `검증 실패(${bad}곳). 초기화는 할 수 없습니다. 다시 보관해 보세요.`, 'err'); }
+    else{
+      await set(ref(db, `archive_meta/${year}`), { year, savedAt: serverNow(), verified: true, students: stuCount, counts });
+      logTo('saveLog', `✅ ${year}학년도 보관 완료 · 검증 통과 (현재 기록은 그대로 남아 있습니다)`, 'ok');
+    }
+  }catch(err){
+    logTo('saveLog', '오류: ' + err.message + (/permission/i.test(err.message) ? '\n→ firebase-database-rules.json의 archive·archive_meta 규칙을 Firebase 콘솔에 게시했는지 확인하세요.' : ''), 'err');
+  }
+  el('saveBtn').disabled = false;
+  await refreshYears();
+}
+el('saveBtn').onclick = runSave;
+
+// ── 초기화 ──────────────────────────────────────────
+// 규칙이 학생 단위(leaf)에만 쓰기를 허용하므로, 깊이를 정해 잎 경로를 모아 한꺼번에 지운다.
+function leafPaths(base, v, depth, out){
+  if(v == null) return;
+  if(depth === 0){ out.push(base); return; }
+  Object.entries(v).forEach(([k, x]) => leafPaths(`${base}/${k}`, x, depth - 1, out));
+}
+async function removeBatch(paths, label){
+  let done = 0, fail = 0;
+  for(let i = 0; i < paths.length; i += 150){
+    const chunk = paths.slice(i, i + 150), upd = {};
+    chunk.forEach(p => { upd[p] = null; });
+    try{ await update(ref(db), upd); done += chunk.length; }
+    catch(err){
+      // 묶음이 실패하면 하나씩 시도해서 어느 경로가 막혔는지 알린다
+      for(const p of chunk){ try{ await update(ref(db), { [p]: null }); done++; }catch(e2){ fail++; logTo('resetLog', `⚠️ 지우지 못함: ${p} (${e2.message})`, 'err'); } }
+    }
+  }
+  logTo('resetLog', `${label}: ${done}건 삭제${fail ? ` · ${fail}건 실패` : ''}`, fail ? 'err' : 'ok');
+  return fail;
+}
+async function askPassword(){
+  const pw = prompt('관리자 비밀번호를 입력하세요.');
+  if(pw == null) return false;
+  return await window.__adminCheckPw(pw);
+}
+async function runReset(){
+  const year = Number(el('resetYear').value);
+  if(!year) return;
+  const meta = await val(`archive_meta/${year}`);
+  if(!meta || !meta.verified){ alert('검증된 보관본이 없어 초기화할 수 없습니다.'); return; }
+  const typed = prompt(`${year}학년도 보관본은 검증을 통과했습니다.\n지금의 코인·펫·칭호·혼자 연습 기록·즐겨찾기·명단·쪽지를 모두 지웁니다. 되돌릴 수 없습니다.\n\n계속하려면 "초기화"라고 입력하세요.`);
+  if(typed !== '초기화') return;
+  if(!(await askPassword())){ alert('비밀번호가 맞지 않습니다.'); return; }
+  el('resetBtn').disabled = true; clearLog('resetLog');
+  let fail = 0;
+  try{
+    // 보관본이 지금도 온전한지 한 번 더 확인
+    const cur = await val(`archive_meta/${year}`);
+    if(!cur || !cur.verified){ throw new Error('보관본 확인에 실패했습니다.'); }
+    // 1) 펫·칭호·즐겨찾기·대결 전적·쪽지·접속 표시 — 학생 단위 경로로 (펫은 명단이 있어야 지울 수 있으므로 명단은 맨 마지막)
+    const paths = [];
+    leafPaths('pets', await val('pets'), 2, paths);
+    leafPaths('duelStats', await val('duelStats'), 2, paths);
+    for(const [r] of ROOMS){
+      leafPaths(`titles/${r}`, await val(`titles/${r}`), 2, paths);
+      leafPaths(`bookmarks/${r}`, await val(`bookmarks/${r}`), 3, paths);
+      leafPaths(`messages/${r}`, await val(`messages/${r}`), 3, paths);
+      leafPaths(`presence/${r}`, await val(`presence/${r}`), 2, paths);
+      leafPaths(`rooms/${r}/solo_totals`, await val(`rooms/${r}/solo_totals`), 2, paths);   // 친구 비교용 합계(새 학년에 남지 않게)
+      paths.push(`rooms/${r}/solo_log`, `rooms/${r}/class_log`);
+      leafPaths(`rooms/${r}/solo_totals`, await val(`rooms/${r}/solo_totals`), 2, paths);   // 친구 비교용 합계 — 새 학년도에 작년 합계가 섞이지 않게
+    }
+    leafPaths('giftMail', await val('giftMail'), 1, paths);
+    leafPaths('duels', await val('duels'), 1, paths);
+    fail += await removeBatch(paths, '학생 기록');
+    // 2) 명단
+    const rpaths = [];
+    leafPaths('roster', await val('roster'), 1, rpaths);
+    fail += await removeBatch(rpaths, '학생 명단');
+    if(fail){ logTo('resetLog', `일부(${fail}건)를 지우지 못했습니다. 위 경고를 확인하세요. 보관본은 안전합니다.`, 'err'); }
+    else{
+      await update(ref(db, `archive_meta/${year}`), { resetAt: serverNow() });
+      logTo('resetLog', '✅ 초기화 완료. 이제 새 학년 명단을 올리면 됩니다.', 'ok');
+    }
+  }catch(err){ logTo('resetLog', '오류: ' + err.message, 'err'); }
+  el('resetBtn').disabled = false;
+  await refreshYears();
+}
+el('resetBtn').onclick = runReset;
+el('resetYear').onchange = () => { el('resetBtn').disabled = !el('resetYear').value; };
+
+// ── 보관된 학년도 목록 ─────────────────────────────────
+let metaAll = {};
+async function refreshYears(){
+  metaAll = (await val('archive_meta')) || {};
+  const years = Object.keys(metaAll).sort().reverse();
+  const verified = years.filter(y => metaAll[y] && metaAll[y].verified && !metaAll[y].resetAt);
+  el('resetYear').innerHTML = verified.map(y => `<option value="${y}">${y}학년도</option>`).join('') || '<option value="">(없음)</option>';
+  el('resetBtn').disabled = !verified.length;
+  const cur = metaAll[el('yearIn').value];
+  el('saveState').innerHTML = cur ? (cur.verified ? `<span class="badge good">보관됨 ${new Date(cur.savedAt).toLocaleDateString('ko-KR')}${cur.resetAt ? ' · 초기화 완료' : ''}</span>` : '<span class="badge warn">검증 안 됨</span>') : '<span class="badge">아직 보관 안 함</span>';
+}
+el('yearIn').onchange = refreshYears;
+
+refreshYears().catch(err => { el('saveState').innerHTML = '<span class="badge warn">보관 목록을 읽지 못했습니다 — Firebase 규칙(archive·archive_meta) 게시 필요</span>'; });
+</script>
+</body>
+</html>

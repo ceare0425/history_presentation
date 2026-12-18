@@ -404,6 +404,7 @@ function chipStyle(t){
 
 export function mountTitles(deps, opts){
   const { db, ref, get, update, onValue, runTransaction, serverNow, escapeHtml } = deps;
+  const { query, orderByChild, equalTo } = deps;   // 있으면 옛 기록 옮기기에서 내 이름 기록만 받는다(없으면 예전처럼 전체)
   const room = opts.room;
   const getQuestions = opts.getQuestions || (() => ({}));
   let ident = null;           // { cls, name }
@@ -436,7 +437,16 @@ export function mountTitles(deps, opts){
   async function backfill(){
     const me = ident;
     try{
-      const [s, c] = await Promise.all([get(ref(db, `rooms/${room}/solo_log`)), get(ref(db, `rooms/${room}/class_log`))]);
+      // 전교생 기록(수 MB)을 통째로 받지 않고 내 이름 기록만 요청한다 (규칙 .indexOn: name). 반이 다른 같은 이름은 아래에서 걸러진다.
+      const mine = async (path) => {
+        const r = ref(db, `rooms/${room}/${path}`);
+        if(query && orderByChild && equalTo){
+          try{ return await get(query(r, orderByChild('name'), equalTo(me.name))); }
+          catch(_e){ /* 규칙(.indexOn)이 아직 게시 전이면 거절됨 → 아래에서 전체 읽기로 대신 */ }
+        }
+        return get(r);
+      };
+      const [s, c] = await Promise.all([mine('solo_log'), mine('class_log')]);
       if(me !== ident) return;
       const q = {}, days = {};
       [s.val() || {}, c.val() || {}].forEach(obj => Object.values(obj).forEach(e => {

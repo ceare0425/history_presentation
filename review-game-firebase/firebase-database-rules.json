@@ -27,6 +27,7 @@
         "solo_log": {
           ".read": true,
           ".write": true,
+          ".indexOn": ["name"],
           "$entry": {
             ".validate": "!newData.exists() || (newData.hasChild('name') && newData.hasChild('ts') && newData.child('name').val().length <= 20)"
           }
@@ -42,9 +43,19 @@
           ".read": true,
           ".write": true
         },
+        "solo_totals": {
+          ".read": true,
+          "$classKey": {
+            "$name": {
+              ".write": true,
+              ".validate": "!newData.exists() || (newData.hasChildren(['c','a','s','b','m']) && newData.child('c').isNumber() && newData.child('a').isNumber())"
+            }
+          }
+        },
         "class_log": {
           ".read": true,
           ".write": true,
+          ".indexOn": ["name"],
           "$entry": {
             ".validate": "!newData.exists() || (newData.hasChild('name') && newData.hasChild('ts') && newData.child('name').val().length <= 20)"
           }
@@ -132,6 +143,14 @@
           }
         }
       }
+    },
+    "archive": {
+      ".read": true,
+      ".write": true
+    },
+    "archive_meta": {
+      ".read": true,
+      ".write": true
     },
     "museum": {
       ".read": true,
